@@ -302,8 +302,6 @@ const DEFAULT_NOW_ISO = '2026-12-22T20:00:00-05:00';
 const TODAY_ISO_DATE = '2026-12-22';
 const RESPONSIBLE_AGRONOMIST = 'Jhon Daza';
 
-const BASE_STATUSES = ['PENDIENTE', 'POSPUESTA', 'ATENDIDA', 'CANCELADA'];
-
 const INITIAL_LISTS = {
   statuses: [
     { id: 'ST-1', name: 'PENDIENTE', active: true, locked: true },
@@ -807,13 +805,6 @@ function getNextMovCode(movements, offset = 1) {
   return `MOV-${String(max + offset).padStart(4, '0')}`;
 }
 
-/**
- * Calcula para un bloque de una OT:
- * - Volumen total de agua = camas * litro/cama
- * - # Tanques y desglose exacto de agua en Tanque 1 y Tanque 2/restante
- * - Blanco biológico combinado de la mezcla
- * - Por cada producto: cantidad en Tanque 1, cantidad en Tanque 2/extra y total bloque
- */
 function computeBlockMatrix(blockItem, skuMap) {
   const beds = Math.max(0, Number(blockItem.beds) || 0);
   const volPerBed = Math.max(0, Number(blockItem.litersPerBed) || 0);
@@ -872,7 +863,6 @@ function computeOrderMatrix(order, skuMap) {
   const totalWaterAllBlocks = round2(blocks.reduce((acc, b) => acc + b.totalWater, 0));
   const totalBedsAllBlocks = blocks.reduce((acc, b) => acc + b.beds, 0);
 
-  // Consolidado de requerimientos de producto para toda la OT (suma si un SKU se repite en varios bloques)
   const reqMap = {};
   blocks.forEach((b) => {
     b.computedItems.forEach((it) => {
@@ -1321,7 +1311,6 @@ export default function App() {
     }
   }, []);
 
-  // Autenticación de acceso a FitoControl
   const [isAuthenticated, setIsAuthenticated] = useState(() => {
     try {
       return sessionStorage.getItem(AUTH_SESSION_KEY) === 'true';
@@ -1334,14 +1323,12 @@ export default function App() {
   const [showLoginPass, setShowLoginPass] = useState(false);
   const [loginError, setLoginError] = useState('');
 
-  // Navegación principal
   const [activeTab, setActiveTab] = useState('programming');
   const [configModalOpen, setConfigModalOpen] = useState(false);
   const [isOnline, setIsOnline] = useState(true);
   const [toast, setToast] = useState(null);
   const [alertBanner, setAlertBanner] = useState(null);
 
-  // Parámetros configurables del cliente (Finca y Agrónomo)
   const [tenant, setTenant] = useState(
     savedState?.tenant || {
       farmName: DEFAULT_FARM_NAME,
@@ -1349,7 +1336,6 @@ export default function App() {
     }
   );
 
-  // Estado persistente de negocio
   const [skus, setSkus] = useState(savedState?.skus || INITIAL_SKUS);
   const [lists, setLists] = useState(savedState?.lists || INITIAL_LISTS);
   const [orders, setOrders] = useState(savedState?.orders || INITIAL_ORDERS);
@@ -1364,14 +1350,12 @@ export default function App() {
     };
   });
   const [syncStatus, setSyncStatus] = useState({ state: 'idle', message: '' });
-  const [cloudBadge, setCloudBadge] = useState('local'); // 'local' | 'syncing' | 'synced' | 'error'
+  const [cloudBadge, setCloudBadge] = useState('local');
 
-  // Sub-estados Módulo 1: Programación
   const [progViewMode, setProgViewMode] = useState('split');
   const [assignModalOpen, setAssignModalOpen] = useState(false);
   const [selectedCrewForOt, setSelectedCrewForOt] = useState('CUADRILLA 1');
 
-  // Sub-estados Módulo 2: Histórico de OT e Impresión
   const [otSearch, setOtSearch] = useState('');
   const [otStatusFilter, setOtStatusFilter] = useState('ALL');
   const [otCrewFilter, setOtCrewFilter] = useState('ALL');
@@ -1380,8 +1364,7 @@ export default function App() {
   const [editingOrderDraft, setEditingOrderDraft] = useState(null);
   const [printingOrderId, setPrintingOrderId] = useState(null);
 
-  // Sub-estados Módulo 3: Inventarios y Kardex
-  const [invSubTab, setInvSubTab] = useState('summary'); // 'summary' | 'kardex'
+  const [invSubTab, setInvSubTab] = useState('summary');
   const [entryModalOpen, setEntryModalOpen] = useState(false);
   const [adjustModalOpen, setAdjustModalOpen] = useState(false);
   const [reverseTargetMov, setReverseTargetMov] = useState(null);
@@ -1400,12 +1383,11 @@ export default function App() {
     reason: 'Ajuste por conteo físico en bodega'
   });
 
-  // Sub-estados Módulo 4: Maestros (SKUS y LISTAS)
-  const [mastersSubTab, setMastersSubTab] = useState('skus'); // 'skus' | 'lists'
+  const [mastersSubTab, setMastersSubTab] = useState('skus');
   const [skuSearch, setSkuSearch] = useState('');
-  const [skuEditor, setSkuEditor] = useState(null); // null | { mode: 'create'|'edit', data }
+  const [skuEditor, setSkuEditor] = useState(null);
   const [skuDeleteTarget, setSkuDeleteTarget] = useState(null);
-  const [activeListCategory, setActiveListCategory] = useState('implements'); // 'statuses' | 'implements' | 'forms' | 'crews' | 'blocks'
+  const [activeListCategory, setActiveListCategory] = useState('implements');
   const [newListItemName, setNewListItemName] = useState('');
   const [newBlockRef, setNewBlockRef] = useState({
     code: '',
@@ -1415,7 +1397,6 @@ export default function App() {
     defaultTankCap: 600
   });
 
-  // Persistencia automática en localStorage
   useEffect(() => {
     try {
       localStorage.setItem(
@@ -1435,11 +1416,9 @@ export default function App() {
     }
   }, [tenant, skus, lists, orders, movements, draft, supabaseCfg]);
 
-  // Función central que empuja todo el estado actual a Supabase respetando llaves foráneas
   const pushAllStateToSupabase = async (resolvedCfg, snapshot) => {
     const mergeHeaders = { Prefer: 'resolution=merge-duplicates,return=minimal' };
 
-    // 1. Configuración de la Finca
     await supabaseRest(resolvedCfg, 'config_finca?on_conflict=id', {
       method: 'POST',
       headers: mergeHeaders,
@@ -1453,7 +1432,6 @@ export default function App() {
       ]
     });
 
-    // 2. Catálogo de SKUs
     const skuRows = (snapshot.skus || []).map(mapSkuToDb);
     if (skuRows.length > 0) {
       await supabaseRest(resolvedCfg, 'skus?on_conflict=id', {
@@ -1463,7 +1441,6 @@ export default function App() {
       });
     }
 
-    // 3. Listas Operativas Maestras
     const listRows = mapListsToDbRows(snapshot.lists);
     if (listRows.length > 0) {
       await supabaseRest(resolvedCfg, 'listas_maestras?on_conflict=id', {
@@ -1473,7 +1450,6 @@ export default function App() {
       });
     }
 
-    // 4. Órdenes de Trabajo
     const orderRows = (snapshot.orders || []).map(mapOrderToDb);
     if (orderRows.length > 0) {
       await supabaseRest(resolvedCfg, 'ordenes_trabajo?on_conflict=id', {
@@ -1483,7 +1459,6 @@ export default function App() {
       });
     }
 
-    // 5. Movimientos Kardex (referencian SKUs y Órdenes de Trabajo)
     const validSkuIds = new Set((snapshot.skus || []).map((s) => s.id));
     const validOrderIds = new Set((snapshot.orders || []).map((o) => o.id));
     const movRows = (snapshot.movements || []).map((m) =>
@@ -1504,7 +1479,6 @@ export default function App() {
     };
   };
 
-  // Hidratación inicial desde Supabase al abrir la PWA (y carga semilla si las tablas están vacías)
   useEffect(() => {
     const resolved = resolveSupabaseConfig(supabaseCfg);
     if (!resolved.isConfigured) {
@@ -1537,23 +1511,37 @@ export default function App() {
           });
         }
 
+        // Si SKUs o Listas ya existen en Supabase, la BD manda (incluso si OTs o Kardex están vacíos en 0)
+        const hasCloudCatalog =
+          (Array.isArray(dbSkus) && dbSkus.length > 0) ||
+          (Array.isArray(dbLists) && dbLists.length > 0);
+
         const nextSkus =
           Array.isArray(dbSkus) && dbSkus.length > 0 ? dbSkus.map(mapDbToSku) : skus;
         const nextLists =
           Array.isArray(dbLists) && dbLists.length > 0 ? mapDbRowsToLists(dbLists) : lists;
-        const nextOrders =
-          Array.isArray(dbOrders) && dbOrders.length > 0 ? dbOrders.map(mapDbToOrder) : orders;
-        const nextMovs =
-          Array.isArray(dbMovs) && dbMovs.length > 0 ? dbMovs.map(mapDbToMovement) : movements;
+        const nextOrders = Array.isArray(dbOrders)
+          ? hasCloudCatalog || dbOrders.length > 0
+            ? dbOrders.map(mapDbToOrder)
+            : orders
+          : orders;
+        const nextMovs = Array.isArray(dbMovs)
+          ? hasCloudCatalog || dbMovs.length > 0
+            ? dbMovs.map(mapDbToMovement)
+            : movements
+          : movements;
 
         if (Array.isArray(dbSkus) && dbSkus.length > 0) setSkus(nextSkus);
         if (Array.isArray(dbLists) && dbLists.length > 0) setLists(nextLists);
-        if (Array.isArray(dbOrders) && dbOrders.length > 0) setOrders(nextOrders);
-        if (Array.isArray(dbMovs) && dbMovs.length > 0) setMovements(nextMovs);
+        if (Array.isArray(dbOrders) && (hasCloudCatalog || dbOrders.length > 0)) {
+          setOrders(nextOrders);
+        }
+        if (Array.isArray(dbMovs) && (hasCloudCatalog || dbMovs.length > 0)) {
+          setMovements(nextMovs);
+        }
 
-        // Si alguna tabla aún estaba vacía en Supabase, subimos el respaldo inicial completo
-        const needsInitialSeed =
-          !dbSkus?.length || !dbLists?.length || !dbOrders?.length || !dbMovs?.length;
+        // Solo sembrar datos iniciales si los catálogos maestros de Supabase están vacíos
+        const needsInitialSeed = !dbSkus?.length || !dbLists?.length;
 
         if (needsInitialSeed) {
           await pushAllStateToSupabase(resolved, {
@@ -1595,7 +1583,6 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [supabaseCfg.url, supabaseCfg.anonKey]);
 
-  // Auto-guardado en vivo hacia Supabase ante cualquier movimiento u OT
   useEffect(() => {
     if (!cloudReadyRef.current) return undefined;
     if (skipNextAutoSyncRef.current) {
@@ -1630,7 +1617,6 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tenant, skus, lists, orders, movements, isOnline]);
 
-  // Registro dinámico de Manifest PWA y Service Worker
   useEffect(() => {
     try {
       const manifest = {
@@ -1727,7 +1713,6 @@ export default function App() {
       };
     });
 
-    // 1. Sumar movimientos históricos del Kardex
     movements.forEach((m) => {
       const row = data[m.skuId];
       if (!row) return;
@@ -1739,7 +1724,6 @@ export default function App() {
       } else if (m.type === 'AJUSTE') {
         row.netAdjustments = round2(row.netAdjustments + val);
       } else if (m.type === 'CONTRA_ASIENTO') {
-        // El contra-asiento revierte el efecto según a quién anula
         const orig = movements.find((x) => x.id === m.reversalOf);
         if (orig?.type === 'ENTRADA') {
           row.entries = round2(row.entries + val);
@@ -1751,7 +1735,6 @@ export default function App() {
       }
     });
 
-    // 2. Sumar Salidas Pendientes (OTs en estado PENDIENTE o POSPUESTA o personalizados activos no cerrados)
     orders.forEach((o) => {
       if (o.status === 'ATENDIDA' || o.status === 'CANCELADA') return;
       const computed = computeOrderMatrix(o, skuMap);
@@ -1762,7 +1745,6 @@ export default function App() {
       });
     });
 
-    // 3. Calcular Saldo Físico y Saldo Disponible Real
     Object.values(data).forEach((row) => {
       row.physicalBalance = round2(row.entries - row.confirmedOutputs + row.netAdjustments);
       row.availableBalance = round2(row.physicalBalance - row.pendingOutputs);
@@ -1772,14 +1754,20 @@ export default function App() {
   }, [skus, movements, orders, skuMap]);
 
   // ==========================================================================
-  // CÁLCULO DE SEMÁFORO REI POR BLOQUE
+  // CÁLCULO DE SEMÁFORO REI POR BLOQUE (HORA REAL DEL DISPOSITIVO)
   // ==========================================================================
 
+  const [nowTick, setNowTick] = useState(() => Date.now());
+
+  useEffect(() => {
+    const id = setInterval(() => setNowTick(Date.now()), 30000);
+    return () => clearInterval(id);
+  }, []);
+
   const reiStatusList = useMemo(() => {
-    const nowMs = new Date(DEFAULT_NOW_ISO).getTime();
+    const nowMs = nowTick;
     const blockMap = {};
 
-    // Inicializar con bloques de referencia
     lists.blocks.forEach((b) => {
       blockMap[b.code] = {
         blockCode: b.code,
@@ -1833,7 +1821,7 @@ export default function App() {
       });
 
     return Object.values(blockMap).sort((a, b) => Number(b.locked) - Number(a.locked));
-  }, [orders, lists.blocks, skuMap]);
+  }, [orders, lists.blocks, skuMap, nowTick]);
 
   const activeReiCount = useMemo(
     () => reiStatusList.filter((r) => r.locked).length,
@@ -1935,7 +1923,6 @@ export default function App() {
     };
 
     setOrders((prev) => [newOt, ...prev]);
-    // Limpiar por completo la hoja de programación para permitir iniciar una nueva OT de inmediato
     setDraft(createBlankDraftOrder());
     setAssignModalOpen(false);
     setAlertBanner(null);
@@ -1966,7 +1953,7 @@ export default function App() {
       planningDate: prevOrder.planningDate,
       responsible: prevOrder.responsible || activeAgronomist,
       executedAt: willBeAttended
-        ? prevOrder.executedAt || DEFAULT_NOW_ISO
+        ? prevOrder.executedAt || new Date().toISOString()
         : targetStatus === 'CANCELADA'
         ? prevOrder.executedAt
         : null
@@ -2590,7 +2577,6 @@ export default function App() {
         className="hidden"
       />
 
-      {/* BARRA SUPERIOR */}
       <header className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 h-15 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
@@ -2612,7 +2598,6 @@ export default function App() {
             </div>
           </div>
 
-          {/* Pestañas en escritorio */}
           <nav className="hidden lg:flex items-center gap-1">
             {NAV_TABS.map((t) => {
               const Icon = t.icon;
@@ -2646,7 +2631,6 @@ export default function App() {
             })}
           </nav>
 
-          {/* Identidad Agrónomo + Estado conexión + Configuración + Salir */}
           <div className="flex items-center gap-2 shrink-0">
             <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-xs">
               <span className="w-2 h-2 rounded-full bg-[#15803D]" />
@@ -2701,7 +2685,6 @@ export default function App() {
         </div>
       </header>
 
-      {/* ALERTA DE VALIDACIÓN */}
       {alertBanner && (
         <div className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 pt-3">
           <div className="bg-rose-50 border border-rose-200 text-rose-900 rounded-xl px-4 py-2.5 text-xs flex items-center justify-between gap-3">
@@ -2716,14 +2699,9 @@ export default function App() {
         </div>
       )}
 
-      {/* CONTENIDO CENTRAL */}
       <main className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-5 pb-24 lg:pb-10">
-        {/* ================================================================== */}
-        {/* 1. PROGRAMACIÓN DE ASPERSIÓN                                       */}
-        {/* ================================================================== */}
         {activeTab === 'programming' && (
           <section className="space-y-5">
-            {/* Barra superior de Programación */}
             <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div className="space-y-0.5">
                 <div className="flex flex-wrap items-center gap-2">
@@ -2784,7 +2762,6 @@ export default function App() {
               </div>
             </div>
 
-            {/* Cabecera general de fechas de la OT */}
             <div className="bg-white border border-slate-200 rounded-xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
               <div className="p-2.5 rounded-lg bg-emerald-50/70 border border-[#15803D]/30">
                 <label className="block text-[10px] font-bold uppercase text-[#15803D] mb-1">
@@ -2843,13 +2820,11 @@ export default function App() {
               </div>
             </div>
 
-            {/* Requerimiento consolidado de insumos */}
             <OrderRequirementsCard
               requirements={draftComputed.requirements}
               inventoryBySku={inventoryBySku}
             />
 
-            {/* Captura de bloques y Planilla de Aspersión */}
             <div
               className={
                 progViewMode === 'split'
@@ -3074,7 +3049,6 @@ export default function App() {
                           </div>
                         </div>
 
-                        {/* Mezcla de productos del bloque */}
                         <div className="pt-2 border-t border-slate-100 space-y-2">
                           <div className="flex items-center justify-between">
                             <span className="text-[11px] font-bold text-slate-700">
@@ -3239,9 +3213,6 @@ export default function App() {
           </section>
         )}
 
-        {/* ================================================================== */}
-        {/* 2. HISTÓRICO DE OT E IMPRESIÓN PDF                                 */}
-        {/* ================================================================== */}
         {activeTab === 'history' && (
           <section className="space-y-4">
             {!detailOrderId || !editingOrderDraft ? (
@@ -3256,7 +3227,6 @@ export default function App() {
                     </p>
                   </div>
 
-                  {/* Buscador y filtros */}
                   <div className="flex flex-wrap items-center gap-2 text-xs">
                     <div className="relative">
                       <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
@@ -3390,7 +3360,6 @@ export default function App() {
                 </div>
               </>
             ) : (
-              /* VISTA DETALLE / EDICIÓN DE LA OT */
               (() => {
                 const detailComp = computeOrderMatrix(editingOrderDraft, skuMap);
                 return (
@@ -3533,13 +3502,11 @@ export default function App() {
                       </div>
                     </div>
 
-                    {/* Cuadrito de requerimientos de esta OT */}
                     <OrderRequirementsCard
                       requirements={detailComp.requirements}
                       inventoryBySku={inventoryBySku}
                     />
 
-                    {/* Planilla Matricial completa de la OT */}
                     <FieldMatrixSheet
                       order={editingOrderDraft}
                       computed={detailComp}
@@ -3555,9 +3522,6 @@ export default function App() {
           </section>
         )}
 
-        {/* ================================================================== */}
-        {/* 3. INVENTARIOS (CONTROL DE BODEGA Y KARDEX)                        */}
-        {/* ================================================================== */}
         {activeTab === 'inventory' && (
           <section className="space-y-4">
             <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -3756,9 +3720,6 @@ export default function App() {
           </section>
         )}
 
-        {/* ================================================================== */}
-        {/* 4. MAESTROS: CATÁLOGO TÉCNICO DE SKUS Y LISTAS OPERATIVAS          */}
-        {/* ================================================================== */}
         {activeTab === 'masters' && (
           <section className="space-y-4">
             <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
@@ -3885,7 +3846,6 @@ export default function App() {
                 </div>
               </div>
             ) : (
-              /* SUB-PESTAÑA LISTAS EDITABLES */
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
                 <div className="lg:col-span-3 bg-white border border-slate-200 rounded-xl p-3 space-y-1 text-xs">
                   {[
@@ -3913,7 +3873,6 @@ export default function App() {
                 </div>
 
                 <div className="lg:col-span-9 bg-white border border-slate-200 rounded-xl p-4 space-y-4 text-xs">
-                  {/* Formulario para CREAR nuevo ítem en la lista seleccionada */}
                   <form onSubmit={handleAddListItem} className="bg-slate-50 border border-slate-200 rounded-xl p-3.5">
                     <div className="font-bold text-slate-800 mb-2">
                       Crear nuevo ítem en {activeListCategory.toUpperCase()}
@@ -3985,7 +3944,6 @@ export default function App() {
                     )}
                   </form>
 
-                  {/* Tabla de ítems actuales */}
                   <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
                     {(lists[activeListCategory] || []).map((item) => {
                       const label =
@@ -4041,9 +3999,6 @@ export default function App() {
           </section>
         )}
 
-        {/* ================================================================== */}
-        {/* 5. SEMÁFORO REI (REENTRADA A BLOQUES)                              */}
-        {/* ================================================================== */}
         {activeTab === 'rei' && (
           <section className="space-y-4">
             <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
@@ -4057,7 +4012,16 @@ export default function App() {
               </div>
               <div className="text-xs text-slate-600 flex items-center gap-2">
                 <Clock className="w-4 h-4 text-[#15803D]" />
-                <span>Corte actual: 22/12/2026 20:00</span>
+                <span>
+                  Corte actual:{' '}
+                  {new Date(nowTick).toLocaleString('es-CO', {
+                    day: '2-digit',
+                    month: '2-digit',
+                    year: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit'
+                  })}
+                </span>
               </div>
             </div>
 
@@ -4119,7 +4083,6 @@ export default function App() {
         )}
       </main>
 
-      {/* NAVEGACIÓN INFERIOR MÓVIL */}
       <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 h-16 bg-white border-t border-slate-200 grid grid-cols-5">
         {NAV_TABS.map((t) => {
           const Icon = t.icon;
@@ -4147,9 +4110,6 @@ export default function App() {
         })}
       </nav>
 
-      {/* ==================================================================== */}
-      {/* MODAL: GUARDAR Y ASIGNAR ORDEN DE TRABAJO                            */}
-      {/* ==================================================================== */}
       {assignModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
           <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden shadow-xl">
@@ -4222,9 +4182,6 @@ export default function App() {
         </div>
       )}
 
-      {/* ==================================================================== */}
-      {/* MODAL: REGISTRAR ENTRADA DE BODEGA                                   */}
-      {/* ==================================================================== */}
       {entryModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
           <form
@@ -4315,9 +4272,6 @@ export default function App() {
         </div>
       )}
 
-      {/* ==================================================================== */}
-      {/* MODAL: AJUSTE DE INVENTARIO CON MOTIVO OBLIGATORIO                   */}
-      {/* ==================================================================== */}
       {adjustModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
           <form
@@ -4398,9 +4352,6 @@ export default function App() {
         </div>
       )}
 
-      {/* ==================================================================== */}
-      {/* MODAL: CONTRA-ASIENTO EN KARDEX                                      */}
-      {/* ==================================================================== */}
       {reverseTargetMov && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
           <form
@@ -4448,9 +4399,6 @@ export default function App() {
         </div>
       )}
 
-      {/* ==================================================================== */}
-      {/* MODAL: CRUD COMPLETO DE SKU (20 ENCABEZADOS TÉCNICOS/REGULATORIOS)   */}
-      {/* ==================================================================== */}
       {skuEditor && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
           <form
@@ -4611,7 +4559,6 @@ export default function App() {
         </div>
       )}
 
-      {/* CONFIRMACIÓN ELIMINAR / ARCHIVAR SKU */}
       {skuDeleteTarget && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
           <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-md p-5 space-y-3.5 text-xs">
@@ -4645,9 +4592,6 @@ export default function App() {
         </div>
       )}
 
-      {/* ==================================================================== */}
-      {/* MODAL: CONFIGURACIÓN SUPABASE, ESQUEMA SQL Y RESPALDO JSON           */}
-      {/* ==================================================================== */}
       {configModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
           <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden text-xs">
@@ -4661,7 +4605,6 @@ export default function App() {
             </div>
 
             <div className="p-5 overflow-y-auto space-y-5">
-              {/* Parámetros de Finca / Cliente */}
               <div className="p-4 rounded-xl bg-emerald-50/50 border border-emerald-200 space-y-2.5">
                 <div className="font-bold text-slate-900">
                   1. Datos de la Finca y Responsable Técnico
@@ -4713,7 +4656,6 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Variables Supabase */}
               <div className="space-y-2.5">
                 <div className="font-bold text-slate-900">
                   3. Parámetros de Proyecto Supabase (Variables para Vercel)
@@ -4767,7 +4709,6 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Script SQL */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-slate-900">
@@ -4792,7 +4733,6 @@ export default function App() {
         </div>
       )}
 
-      {/* TOAST DE CONFIRMACIÓN */}
       {toast && (
         <div className="fixed bottom-20 lg:bottom-6 right-5 z-50 bg-slate-900 text-white text-xs px-4 py-3 rounded-xl shadow-lg flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
