@@ -98,6 +98,198 @@ async function supabaseRest(config, path, options = {}) {
 }
 
 // ============================================================================
+// MAPEADORES BIDIRECCIONALES ENTRE FITOCONTROL Y TABLAS DE SUPABASE
+// ============================================================================
+
+function mapSkuToDb(s) {
+  return {
+    id: s.id,
+    cultivo: s.CULTIVO || 'ROSA',
+    cod: s.COD,
+    blanco_biologico: s.BLANCO_BIOLOGICO || '',
+    ingrediente_activo: s.INGREDIENTE_ACTIVO || '',
+    nombre_producto: s.NOMBRE_PRODUCTO,
+    grupo_quimico: s.GRUPO_QUIMICO || '',
+    movimiento_en_planta: s.MOVIMIENTO_EN_PLANTA || '',
+    via_de_ingreso: s.VIA_DE_INGRESO || '',
+    mecanismo_accion: s.MECANISMO_ACCION || '',
+    modo_de_accion: s.MODO_DE_ACCION || '',
+    tipo: s.TIPO || '',
+    dosis_por_litro: Number(s.DOSIS_CC_O_GR_X_LITRO) || 0,
+    costo_dosis: Number(s.COSTO_DOSIS) || 0,
+    categoria: s.CATEGORIA || 'NA',
+    ires_reentrada_horas: Number(s.IRES_REENTRADA) || 0,
+    presentacion: s.PRESENTACION || '',
+    casa_comercial: s.CASA_COMERCIAL || '',
+    registro_ica: s.REGISTRO_ICA || '',
+    um: s.UM === 'gr' ? 'gr' : 'cc',
+    stock_minimo: Number(s.STOCK_MINIMO) || 0,
+    activo: Boolean(s.ACTIVO)
+  };
+}
+
+function mapDbToSku(r) {
+  return {
+    id: r.id,
+    CULTIVO: r.cultivo || 'ROSA',
+    COD: r.cod || '',
+    BLANCO_BIOLOGICO: r.blanco_biologico || '',
+    INGREDIENTE_ACTIVO: r.ingrediente_activo || '',
+    NOMBRE_PRODUCTO: r.nombre_producto || '',
+    GRUPO_QUIMICO: r.grupo_quimico || '',
+    MOVIMIENTO_EN_PLANTA: r.movimiento_en_planta || '',
+    VIA_DE_INGRESO: r.via_de_ingreso || '',
+    MECANISMO_ACCION: r.mecanismo_accion || '',
+    MODO_DE_ACCION: r.modo_de_accion || '',
+    TIPO: r.tipo || '',
+    DOSIS_CC_O_GR_X_LITRO: Number(r.dosis_por_litro) || 0,
+    COSTO_DOSIS: Number(r.costo_dosis) || 0,
+    CATEGORIA: r.categoria || 'NA',
+    IRES_REENTRADA: Number(r.ires_reentrada_horas) || 0,
+    PRESENTACION: r.presentacion || '',
+    CASA_COMERCIAL: r.casa_comercial || '',
+    REGISTRO_ICA: r.registro_ica || '',
+    UM: r.um === 'gr' ? 'gr' : 'cc',
+    STOCK_MINIMO: Number(r.stock_minimo) || 0,
+    ACTIVO: r.activo !== false
+  };
+}
+
+function mapListsToDbRows(listsObj) {
+  const rows = [];
+  ['statuses', 'implements', 'forms', 'crews'].forEach((cat) => {
+    (listsObj?.[cat] || []).forEach((item) => {
+      rows.push({
+        id: item.id,
+        categoria: cat,
+        nombre: item.name,
+        meta: {},
+        activo: item.active !== false,
+        bloqueado: Boolean(item.locked)
+      });
+    });
+  });
+
+  (listsObj?.blocks || []).forEach((blk) => {
+    rows.push({
+      id: blk.id,
+      categoria: 'blocks',
+      nombre: blk.code,
+      meta: {
+        bays: blk.bays || '',
+        beds: Number(blk.beds) || 0,
+        defaultLitersPerBed: Number(blk.defaultLitersPerBed) || 15,
+        defaultTankCap: Number(blk.defaultTankCap) || 600
+      },
+      activo: blk.active !== false,
+      bloqueado: Boolean(blk.locked)
+    });
+  });
+
+  return rows;
+}
+
+function mapDbRowsToLists(rows) {
+  const grouped = {
+    statuses: [],
+    implements: [],
+    forms: [],
+    crews: [],
+    blocks: []
+  };
+
+  (rows || []).forEach((r) => {
+    if (r.categoria === 'blocks') {
+      grouped.blocks.push({
+        id: r.id,
+        code: r.nombre,
+        bays: r.meta?.bays || '',
+        beds: Number(r.meta?.beds) || 0,
+        defaultLitersPerBed: Number(r.meta?.defaultLitersPerBed) || 15,
+        defaultTankCap: Number(r.meta?.defaultTankCap) || 600,
+        active: r.activo !== false,
+        locked: Boolean(r.bloqueado)
+      });
+    } else if (grouped[r.categoria]) {
+      grouped[r.categoria].push({
+        id: r.id,
+        name: r.nombre,
+        active: r.activo !== false,
+        locked: Boolean(r.bloqueado)
+      });
+    }
+  });
+
+  return {
+    statuses: grouped.statuses.length > 0 ? grouped.statuses : INITIAL_LISTS.statuses,
+    implements: grouped.implements.length > 0 ? grouped.implements : INITIAL_LISTS.implements,
+    forms: grouped.forms.length > 0 ? grouped.forms : INITIAL_LISTS.forms,
+    crews: grouped.crews.length > 0 ? grouped.crews : INITIAL_LISTS.crews,
+    blocks: grouped.blocks.length > 0 ? grouped.blocks : INITIAL_LISTS.blocks
+  };
+}
+
+function mapOrderToDb(o) {
+  return {
+    id: o.id,
+    cuadrilla: o.crew || 'CUADRILLA 1',
+    estado: o.status || 'PENDIENTE',
+    fecha_programacion: o.planningDate || TODAY_ISO_DATE,
+    fecha_aplicacion: o.applicationDate || TODAY_ISO_DATE,
+    responsable: o.responsible || RESPONSIBLE_AGRONOMIST,
+    observaciones: o.observations || '',
+    ejecutada_en: o.executedAt || null,
+    bloques: Array.isArray(o.blocks) ? o.blocks : []
+  };
+}
+
+function mapDbToOrder(r) {
+  return {
+    id: r.id,
+    crew: r.cuadrilla || 'CUADRILLA 1',
+    status: r.estado || 'PENDIENTE',
+    planningDate: r.fecha_programacion || TODAY_ISO_DATE,
+    applicationDate: r.fecha_aplicacion || TODAY_ISO_DATE,
+    responsible: r.responsable || RESPONSIBLE_AGRONOMIST,
+    observations: r.observaciones || '',
+    executedAt: r.ejecutada_en || null,
+    blocks: Array.isArray(r.bloques) ? r.bloques : []
+  };
+}
+
+function mapMovementToDb(m, validSkuIds, validOrderIds) {
+  return {
+    id: m.id,
+    tipo: m.type,
+    sku_id: validSkuIds.has(m.skuId) ? m.skuId : null,
+    delta: Number(m.delta) || 0,
+    fecha: m.date || TODAY_ISO_DATE,
+    referencia: m.ref || '',
+    motivo: m.reason || 'Movimiento de bodega',
+    responsable: m.responsible || RESPONSIBLE_AGRONOMIST,
+    orden_id: m.orderId && validOrderIds.has(m.orderId) ? m.orderId : null,
+    anula_a: m.reversalOf || null,
+    anulado_por: m.reversedBy || null
+  };
+}
+
+function mapDbToMovement(r) {
+  return {
+    id: r.id,
+    type: r.tipo,
+    skuId: r.sku_id,
+    delta: Number(r.delta) || 0,
+    date: r.fecha || TODAY_ISO_DATE,
+    ref: r.referencia || '',
+    reason: r.motivo || '',
+    responsible: r.responsable || RESPONSIBLE_AGRONOMIST,
+    orderId: r.orden_id || null,
+    reversalOf: r.anula_a || null,
+    reversedBy: r.anulado_por || null
+  };
+}
+
+// ============================================================================
 // CONSTANTES BASE, CATÁLOGOS INICIALES Y DATOS SEMILLA DE ROSAS
 // ============================================================================
 
@@ -1117,6 +1309,8 @@ function FieldMatrixSheet({
 
 export default function App() {
   const importFileRef = useRef(null);
+  const cloudReadyRef = useRef(false);
+  const skipNextAutoSyncRef = useRef(false);
 
   const savedState = useMemo(() => {
     try {
@@ -1170,6 +1364,7 @@ export default function App() {
     };
   });
   const [syncStatus, setSyncStatus] = useState({ state: 'idle', message: '' });
+  const [cloudBadge, setCloudBadge] = useState('local'); // 'local' | 'syncing' | 'synced' | 'error'
 
   // Sub-estados Módulo 1: Programación
   const [progViewMode, setProgViewMode] = useState('split');
@@ -1239,6 +1434,201 @@ export default function App() {
       // Ignorar cuota llena en modo privado
     }
   }, [tenant, skus, lists, orders, movements, draft, supabaseCfg]);
+
+  // Función central que empuja todo el estado actual a Supabase respetando llaves foráneas
+  const pushAllStateToSupabase = async (resolvedCfg, snapshot) => {
+    const mergeHeaders = { Prefer: 'resolution=merge-duplicates,return=minimal' };
+
+    // 1. Configuración de la Finca
+    await supabaseRest(resolvedCfg, 'config_finca?on_conflict=id', {
+      method: 'POST',
+      headers: mergeHeaders,
+      body: [
+        {
+          id: 1,
+          nombre_finca: snapshot.tenant?.farmName?.trim() || DEFAULT_FARM_NAME,
+          agronomo_responsable: snapshot.tenant?.agronomist?.trim() || RESPONSIBLE_AGRONOMIST,
+          updated_at: new Date().toISOString()
+        }
+      ]
+    });
+
+    // 2. Catálogo de SKUs
+    const skuRows = (snapshot.skus || []).map(mapSkuToDb);
+    if (skuRows.length > 0) {
+      await supabaseRest(resolvedCfg, 'skus?on_conflict=id', {
+        method: 'POST',
+        headers: mergeHeaders,
+        body: skuRows
+      });
+    }
+
+    // 3. Listas Operativas Maestras
+    const listRows = mapListsToDbRows(snapshot.lists);
+    if (listRows.length > 0) {
+      await supabaseRest(resolvedCfg, 'listas_maestras?on_conflict=id', {
+        method: 'POST',
+        headers: mergeHeaders,
+        body: listRows
+      });
+    }
+
+    // 4. Órdenes de Trabajo
+    const orderRows = (snapshot.orders || []).map(mapOrderToDb);
+    if (orderRows.length > 0) {
+      await supabaseRest(resolvedCfg, 'ordenes_trabajo?on_conflict=id', {
+        method: 'POST',
+        headers: mergeHeaders,
+        body: orderRows
+      });
+    }
+
+    // 5. Movimientos Kardex (referencian SKUs y Órdenes de Trabajo)
+    const validSkuIds = new Set((snapshot.skus || []).map((s) => s.id));
+    const validOrderIds = new Set((snapshot.orders || []).map((o) => o.id));
+    const movRows = (snapshot.movements || []).map((m) =>
+      mapMovementToDb(m, validSkuIds, validOrderIds)
+    );
+    if (movRows.length > 0) {
+      await supabaseRest(resolvedCfg, 'kardex_movimientos?on_conflict=id', {
+        method: 'POST',
+        headers: mergeHeaders,
+        body: movRows
+      });
+    }
+
+    return {
+      skus: skuRows.length,
+      orders: orderRows.length,
+      movements: movRows.length
+    };
+  };
+
+  // Hidratación inicial desde Supabase al abrir la PWA (y carga semilla si las tablas están vacías)
+  useEffect(() => {
+    const resolved = resolveSupabaseConfig(supabaseCfg);
+    if (!resolved.isConfigured) {
+      cloudReadyRef.current = true;
+      setCloudBadge('local');
+      return;
+    }
+
+    let cancelled = false;
+
+    (async () => {
+      setCloudBadge('syncing');
+      try {
+        const [dbFarm, dbSkus, dbLists, dbOrders, dbMovs] = await Promise.all([
+          supabaseRest(resolved, 'config_finca?id=eq.1&select=*'),
+          supabaseRest(resolved, 'skus?select=*&order=cod.asc'),
+          supabaseRest(resolved, 'listas_maestras?select=*'),
+          supabaseRest(resolved, 'ordenes_trabajo?select=*&order=id.desc'),
+          supabaseRest(resolved, 'kardex_movimientos?select=*&order=id.desc')
+        ]);
+
+        if (cancelled) return;
+
+        skipNextAutoSyncRef.current = true;
+
+        if (Array.isArray(dbFarm) && dbFarm[0]?.nombre_finca) {
+          setTenant({
+            farmName: dbFarm[0].nombre_finca,
+            agronomist: dbFarm[0].agronomo_responsable || RESPONSIBLE_AGRONOMIST
+          });
+        }
+
+        const nextSkus =
+          Array.isArray(dbSkus) && dbSkus.length > 0 ? dbSkus.map(mapDbToSku) : skus;
+        const nextLists =
+          Array.isArray(dbLists) && dbLists.length > 0 ? mapDbRowsToLists(dbLists) : lists;
+        const nextOrders =
+          Array.isArray(dbOrders) && dbOrders.length > 0 ? dbOrders.map(mapDbToOrder) : orders;
+        const nextMovs =
+          Array.isArray(dbMovs) && dbMovs.length > 0 ? dbMovs.map(mapDbToMovement) : movements;
+
+        if (Array.isArray(dbSkus) && dbSkus.length > 0) setSkus(nextSkus);
+        if (Array.isArray(dbLists) && dbLists.length > 0) setLists(nextLists);
+        if (Array.isArray(dbOrders) && dbOrders.length > 0) setOrders(nextOrders);
+        if (Array.isArray(dbMovs) && dbMovs.length > 0) setMovements(nextMovs);
+
+        // Si alguna tabla aún estaba vacía en Supabase, subimos el respaldo inicial completo
+        const needsInitialSeed =
+          !dbSkus?.length || !dbLists?.length || !dbOrders?.length || !dbMovs?.length;
+
+        if (needsInitialSeed) {
+          await pushAllStateToSupabase(resolved, {
+            tenant:
+              Array.isArray(dbFarm) && dbFarm[0]?.nombre_finca
+                ? {
+                    farmName: dbFarm[0].nombre_finca,
+                    agronomist: dbFarm[0].agronomo_responsable || RESPONSIBLE_AGRONOMIST
+                  }
+                : tenant,
+            skus: nextSkus,
+            lists: nextLists,
+            orders: nextOrders,
+            movements: nextMovs
+          });
+        }
+
+        if (!cancelled) {
+          cloudReadyRef.current = true;
+          setIsOnline(true);
+          setCloudBadge('synced');
+          setSupabaseCfg((prev) => (prev.connected ? prev : { ...prev, connected: true }));
+        }
+      } catch (err) {
+        if (!cancelled) {
+          cloudReadyRef.current = true;
+          setCloudBadge('error');
+          setSyncStatus({
+            state: 'error',
+            message: err?.message || 'No se pudo leer Supabase al iniciar.'
+          });
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [supabaseCfg.url, supabaseCfg.anonKey]);
+
+  // Auto-guardado en vivo hacia Supabase ante cualquier movimiento u OT
+  useEffect(() => {
+    if (!cloudReadyRef.current) return undefined;
+    if (skipNextAutoSyncRef.current) {
+      skipNextAutoSyncRef.current = false;
+      return undefined;
+    }
+
+    const resolved = resolveSupabaseConfig(supabaseCfg);
+    if (!resolved.isConfigured || !isOnline) return undefined;
+
+    setCloudBadge('syncing');
+    const timer = setTimeout(async () => {
+      try {
+        await pushAllStateToSupabase(resolved, {
+          tenant,
+          skus,
+          lists,
+          orders,
+          movements
+        });
+        setCloudBadge('synced');
+      } catch (err) {
+        setCloudBadge('error');
+        setSyncStatus({
+          state: 'error',
+          message: err?.message || 'Error guardando cambios en Supabase.'
+        });
+      }
+    }, 650);
+
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tenant, skus, lists, orders, movements, isOnline]);
 
   // Registro dinámico de Manifest PWA y Service Worker
   useEffect(() => {
@@ -1777,6 +2167,12 @@ export default function App() {
       );
     } else {
       setSkus((prev) => prev.filter((s) => s.id !== sku.id));
+      const resolved = resolveSupabaseConfig(supabaseCfg);
+      if (resolved.isConfigured && isOnline) {
+        supabaseRest(resolved, `skus?id=eq.${encodeURIComponent(sku.id)}`, {
+          method: 'DELETE'
+        }).catch(() => {});
+      }
       showToast(`${sku.NOMBRE_PRODUCTO} eliminado.`);
     }
     setSkuDeleteTarget(null);
@@ -1863,6 +2259,12 @@ export default function App() {
       ...prev,
       [category]: prev[category].filter((it) => it.id !== item.id)
     }));
+    const resolved = resolveSupabaseConfig(supabaseCfg);
+    if (resolved.isConfigured && isOnline) {
+      supabaseRest(resolved, `listas_maestras?id=eq.${encodeURIComponent(item.id)}`, {
+        method: 'DELETE'
+      }).catch(() => {});
+    }
     showToast(`"${val}" eliminado.`);
   };
 
@@ -1937,61 +2339,27 @@ export default function App() {
       return;
     }
 
-    setSyncStatus({ state: 'loading', message: 'Verificando conexión con Supabase...' });
+    setSyncStatus({ state: 'loading', message: 'Sincronizando todas las tablas con Supabase...' });
+    setCloudBadge('syncing');
     try {
-      const farmRows = await supabaseRest(
-        resolved,
-        'config_finca?id=eq.1&select=id,nombre_finca,agronomo_responsable'
-      );
-      const farmRow = Array.isArray(farmRows) ? farmRows[0] : null;
-
-      if (farmRow?.nombre_finca) {
-        setTenant({
-          farmName: farmRow.nombre_finca,
-          agronomist: farmRow.agronomo_responsable || activeAgronomist
-        });
-      }
-
-      const skuPayload = skus.map((s) => ({
-        id: s.id,
-        cultivo: s.CULTIVO || 'ROSA',
-        cod: s.COD,
-        blanco_biologico: s.BLANCO_BIOLOGICO || '',
-        ingrediente_activo: s.INGREDIENTE_ACTIVO || '',
-        nombre_producto: s.NOMBRE_PRODUCTO,
-        grupo_quimico: s.GRUPO_QUIMICO || '',
-        movimiento_en_planta: s.MOVIMIENTO_EN_PLANTA || '',
-        via_de_ingreso: s.VIA_DE_INGRESO || '',
-        mecanismo_accion: s.MECANISMO_ACCION || '',
-        modo_de_accion: s.MODO_DE_ACCION || '',
-        tipo: s.TIPO || '',
-        dosis_por_litro: Number(s.DOSIS_CC_O_GR_X_LITRO) || 0,
-        costo_dosis: Number(s.COSTO_DOSIS) || 0,
-        categoria: s.CATEGORIA || 'NA',
-        ires_reentrada_horas: Number(s.IRES_REENTRADA) || 0,
-        presentacion: s.PRESENTACION || '',
-        casa_comercial: s.CASA_COMERCIAL || '',
-        registro_ica: s.REGISTRO_ICA || '',
-        um: s.UM === 'gr' ? 'gr' : 'cc',
-        stock_minimo: Number(s.STOCK_MINIMO) || 0,
-        activo: Boolean(s.ACTIVO)
-      }));
-
-      await supabaseRest(resolved, 'skus?on_conflict=id', {
-        method: 'POST',
-        headers: {
-          Prefer: 'resolution=merge-duplicates,return=minimal'
-        },
-        body: skuPayload
+      const counts = await pushAllStateToSupabase(resolved, {
+        tenant,
+        skus,
+        lists,
+        orders,
+        movements
       });
 
+      cloudReadyRef.current = true;
+      setCloudBadge('synced');
       setSupabaseCfg((prev) => ({ ...prev, connected: true }));
       setSyncStatus({
         state: 'ok',
-        message: `Conectado y sincronizado (${skuPayload.length} SKUs en Supabase).`
+        message: `Sincronizado en BD: ${counts.skus} SKUs, ${counts.orders} OTs y ${counts.movements} movimientos Kardex.`
       });
-      showToast('Sincronizado con Supabase.');
+      showToast('Base de datos Supabase sincronizada al 100%.');
     } catch (err) {
+      setCloudBadge('error');
       setSupabaseCfg((prev) => ({ ...prev, connected: false }));
       setSyncStatus({
         state: 'error',
@@ -2289,14 +2657,28 @@ export default function App() {
             <button
               onClick={() => setIsOnline((v) => !v)}
               className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium cursor-pointer ${
-                isOnline
-                  ? 'border-emerald-200 bg-emerald-50 text-[#15803D]'
-                  : 'border-amber-300 bg-amber-50 text-amber-900'
+                !isOnline
+                  ? 'border-amber-300 bg-amber-50 text-amber-900'
+                  : cloudBadge === 'error'
+                  ? 'border-rose-300 bg-rose-50 text-rose-800'
+                  : cloudBadge === 'syncing'
+                  ? 'border-blue-200 bg-blue-50 text-blue-800'
+                  : 'border-emerald-200 bg-emerald-50 text-[#15803D]'
               }`}
-              title="Estado de sincronización"
+              title="Estado de sincronización con Supabase"
             >
               {isOnline ? <Wifi className="w-3.5 h-3.5" /> : <WifiOff className="w-3.5 h-3.5" />}
-              <span className="hidden sm:inline">{isOnline ? 'En línea' : 'Sin conexión'}</span>
+              <span className="hidden sm:inline">
+                {!isOnline
+                  ? 'Pausado (Local)'
+                  : cloudBadge === 'syncing'
+                  ? 'Guardando BD...'
+                  : cloudBadge === 'synced'
+                  ? 'BD Sincronizada'
+                  : cloudBadge === 'error'
+                  ? 'Error Sync BD'
+                  : 'Modo Local'}
+              </span>
             </button>
 
             <button
@@ -4365,7 +4747,9 @@ export default function App() {
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-900 text-white font-bold hover:bg-slate-800 disabled:opacity-60 cursor-pointer"
                   >
                     <Database className="w-3.5 h-3.5 text-emerald-400" />
-                    {syncStatus.state === 'loading' ? 'Probando...' : 'Probar y Sincronizar SKUs'}
+                    {syncStatus.state === 'loading'
+                      ? 'Sincronizando...'
+                      : 'Sincronizar Todo con Supabase'}
                   </button>
                   {syncStatus.message && (
                     <span
