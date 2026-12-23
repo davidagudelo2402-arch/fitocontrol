@@ -1,0 +1,4260 @@
+import React, { useState, useMemo, useEffect, useRef } from 'react';
+import {
+  FlaskConical,
+  Calendar,
+  ClipboardList,
+  Package,
+  ShieldCheck,
+  Plus,
+  Pencil,
+  Trash2,
+  X,
+  Check,
+  Printer,
+  Wifi,
+  WifiOff,
+  Download,
+  Upload,
+  Database,
+  Search,
+  AlertTriangle,
+  ArrowRight,
+  Layers,
+  RotateCcw,
+  FileText,
+  SlidersHorizontal,
+  Copy,
+  Eye,
+  LayoutGrid,
+  Table,
+  Clock,
+  CheckCircle2,
+  Info,
+  Lock,
+  LogOut,
+  EyeOff,
+  Building2,
+  User
+} from 'lucide-react';
+
+// ============================================================================
+// CONSTANTES BASE, CATÁLOGOS INICIALES Y DATOS SEMILLA DE ROSAS
+// ============================================================================
+
+const STORAGE_KEY = 'fitocontrol_pwa_v5_prod';
+const AUTH_SESSION_KEY = 'fitocontrol_auth_session_v1';
+const VALID_USERNAME = 'JDAZA';
+const VALID_PASSWORD = 'JDAZA2027*';
+const DEFAULT_FARM_NAME = 'FINCA WAYUU EL FUTURO';
+const DEFAULT_NOW_ISO = '2026-12-22T20:00:00-05:00';
+const TODAY_ISO_DATE = '2026-12-22';
+const RESPONSIBLE_AGRONOMIST = 'Jhon Daza';
+
+const BASE_STATUSES = ['PENDIENTE', 'POSPUESTA', 'ATENDIDA', 'CANCELADA'];
+
+const INITIAL_LISTS = {
+  statuses: [
+    { id: 'ST-1', name: 'PENDIENTE', active: true, locked: true },
+    { id: 'ST-2', name: 'POSPUESTA', active: true, locked: true },
+    { id: 'ST-3', name: 'ATENDIDA', active: true, locked: true },
+    { id: 'ST-4', name: 'CANCELADA', active: true, locked: true }
+  ],
+  implements: [
+    { id: 'IMP-1', name: 'AGUILON 7 SLS ENFRENTADO', active: true },
+    { id: 'IMP-2', name: 'AGUILON 7 SLS', active: true },
+    { id: 'IMP-3', name: 'LANZA EN DUCHA ENCIMA DE FLOR', active: true },
+    { id: 'IMP-4', name: 'FLAUTA DE LAVADO', active: true },
+    { id: 'IMP-5', name: 'DRENCH A SUELO', active: true },
+    { id: 'IMP-6', name: 'HIDROLAVADORA', active: true }
+  ],
+  forms: [
+    { id: 'FRM-1', name: 'EN DUCHA', active: true },
+    { id: 'FRM-2', name: 'ENFRENTADO', active: true },
+    { id: 'FRM-3', name: 'ENCIMA DE FLOR', active: true },
+    { id: 'FRM-4', name: 'PLANTA COMPLETA', active: true },
+    { id: 'FRM-5', name: 'DIRIGIDO A LA CORONA', active: true },
+    { id: 'FRM-6', name: 'PLANTA COMPLETA ENFRENTADO', active: true }
+  ],
+  crews: [
+    { id: 'CRW-1', name: 'CUADRILLA 1', active: true },
+    { id: 'CRW-2', name: 'CUADRILLA 2', active: true },
+    { id: 'CRW-3', name: 'CUADRILLA 3', active: true }
+  ],
+  blocks: [
+    { id: 'BLK-4B', code: '4B', bays: '2 A LA 10', beds: 80, defaultLitersPerBed: 12, defaultTankCap: 480, active: true },
+    { id: 'BLK-6', code: '6', bays: '1 A LA 8-16-17-18', beds: 120, defaultLitersPerBed: 12, defaultTankCap: 720, active: true },
+    { id: 'BLK-10', code: '10', bays: '1 A LA 14', beds: 178, defaultLitersPerBed: 30, defaultTankCap: 1780, active: true },
+    { id: 'BLK-20', code: '20', bays: '4 A LA 7-13-14-18-19', beds: 80, defaultLitersPerBed: 15, defaultTankCap: 600, active: true },
+    { id: 'BLK-21', code: '21', bays: '17 A LA 11', beds: 80, defaultLitersPerBed: 30, defaultTankCap: 800, active: true },
+    { id: 'BLK-23', code: '23', bays: '1 A LA 10', beds: 80, defaultLitersPerBed: 7, defaultTankCap: 560, active: true },
+    { id: 'BLK-24', code: '24', bays: '1 A LA 6', beds: 48, defaultLitersPerBed: 16, defaultTankCap: 768, active: true },
+    { id: 'BLK-32', code: '32', bays: '1 A LA 16', beds: 160, defaultLitersPerBed: 15, defaultTankCap: 800, active: true }
+  ]
+};
+
+const INITIAL_SKUS = [
+  {
+    id: 'SKU-NEM',
+    CULTIVO: 'ROSA',
+    COD: 'PROD-0397',
+    BLANCO_BIOLOGICO: 'TRIPS',
+    INGREDIENTE_ACTIVO: 'Nematodo Entomopatógeno (Steinernema sp.)',
+    NOMBRE_PRODUCTO: 'Nemaguard',
+    GRUPO_QUIMICO: 'Biológico',
+    MOVIMIENTO_EN_PLANTA: 'Contacto / Suelo',
+    VIA_DE_INGRESO: 'Oral / Cuticular',
+    MECANISMO_ACCION: 'Parasitismo entomopatógeno',
+    MODO_DE_ACCION: 'Biocontrolador',
+    TIPO: 'Bioinsecticida',
+    DOSIS_CC_O_GR_X_LITRO: 1.5,
+    COSTO_DOSIS: 1.2,
+    CATEGORIA: 'NA',
+    IRES_REENTRADA: 4,
+    PRESENTACION: 'Bandeja 250M',
+    CASA_COMERCIAL: 'Koppert',
+    REGISTRO_ICA: 'NA',
+    UM: 'gr',
+    STOCK_MINIMO: 3000,
+    ACTIVO: true
+  },
+  {
+    id: 'SKU-DIP',
+    CULTIVO: 'ROSA',
+    COD: 'PROD-0112',
+    BLANCO_BIOLOGICO: 'FUNGUSNAT',
+    INGREDIENTE_ACTIVO: 'Bacillus thuringiensis var. kurstaki',
+    NOMBRE_PRODUCTO: 'Dipel WG',
+    GRUPO_QUIMICO: 'IRAC 11A',
+    MOVIMIENTO_EN_PLANTA: 'Contacto',
+    VIA_DE_INGRESO: 'Ingestión',
+    MECANISMO_ACCION: 'Disrupción membrana intestinal',
+    MODO_DE_ACCION: 'Biológico',
+    TIPO: 'Insecticida',
+    DOSIS_CC_O_GR_X_LITRO: 0.8,
+    COSTO_DOSIS: 0.14,
+    CATEGORIA: 'IV',
+    IRES_REENTRADA: 4,
+    PRESENTACION: 'Bolsa 500 g',
+    CASA_COMERCIAL: 'Valent BioSciences',
+    REGISTRO_ICA: 'ICA-2810',
+    UM: 'gr',
+    STOCK_MINIMO: 2500,
+    ACTIVO: true
+  },
+  {
+    id: 'SKU-MAI',
+    CULTIVO: 'ROSA',
+    COD: 'PROD-0204',
+    BLANCO_BIOLOGICO: 'TRIPS',
+    INGREDIENTE_ACTIVO: 'Pymetrozine + Cyantraniliprole',
+    NOMBRE_PRODUCTO: 'Mainspring Flora WG',
+    GRUPO_QUIMICO: 'IRAC 9B + 28',
+    MOVIMIENTO_EN_PLANTA: 'Translaminar',
+    VIA_DE_INGRESO: 'Ingestión / Contacto',
+    MECANISMO_ACCION: 'Modulador cordotonal / Rianodina',
+    MODO_DE_ACCION: 'Sistémico local',
+    TIPO: 'Insecticida',
+    DOSIS_CC_O_GR_X_LITRO: 0.5,
+    COSTO_DOSIS: 0.42,
+    CATEGORIA: 'III',
+    IRES_REENTRADA: 12,
+    PRESENTACION: 'Frasco 250 g',
+    CASA_COMERCIAL: 'Syngenta',
+    REGISTRO_ICA: 'ICA-5519',
+    UM: 'gr',
+    STOCK_MINIMO: 2000,
+    ACTIVO: true
+  },
+  {
+    id: 'SKU-MIS',
+    CULTIVO: 'ROSA',
+    COD: 'PROD-0289',
+    BLANCO_BIOLOGICO: 'FOL-TRIPS',
+    INGREDIENTE_ACTIVO: 'Potasio + Silicio',
+    NOMBRE_PRODUCTO: 'Misil K',
+    GRUPO_QUIMICO: 'Silicato',
+    MOVIMIENTO_EN_PLANTA: 'Foliar',
+    VIA_DE_INGRESO: 'Cuticular',
+    MECANISMO_ACCION: 'Refuerzo pared celular',
+    MODO_DE_ACCION: 'Nutrición / Coadyuvante',
+    TIPO: 'Fertilizante',
+    DOSIS_CC_O_GR_X_LITRO: 0.35,
+    COSTO_DOSIS: 0.06,
+    CATEGORIA: 'NA',
+    IRES_REENTRADA: 0,
+    PRESENTACION: 'Garrafa 4 L',
+    CASA_COMERCIAL: 'Cosmoagro',
+    REGISTRO_ICA: 'ICA-7102',
+    UM: 'cc',
+    STOCK_MINIMO: 4000,
+    ACTIVO: true
+  },
+  {
+    id: 'SKU-OBE',
+    CULTIVO: 'ROSA',
+    COD: 'PROD-0315',
+    BLANCO_BIOLOGICO: 'AC',
+    INGREDIENTE_ACTIVO: 'Spiromesifen',
+    NOMBRE_PRODUCTO: 'Oberon SC 240',
+    GRUPO_QUIMICO: 'IRAC 23',
+    MOVIMIENTO_EN_PLANTA: 'Translaminar',
+    VIA_DE_INGRESO: 'Contacto / Ingestión',
+    MECANISMO_ACCION: 'Inhibidor síntesis lípidos',
+    MODO_DE_ACCION: 'Acaricida',
+    TIPO: 'Acaricida',
+    DOSIS_CC_O_GR_X_LITRO: 0.3,
+    COSTO_DOSIS: 0.25,
+    CATEGORIA: 'III',
+    IRES_REENTRADA: 12,
+    PRESENTACION: 'Envase 1000 cc',
+    CASA_COMERCIAL: 'Bayer',
+    REGISTRO_ICA: 'ICA-3104',
+    UM: 'cc',
+    STOCK_MINIMO: 2500,
+    ACTIVO: true
+  },
+  {
+    id: 'SKU-MFR',
+    CULTIVO: 'ROSA',
+    COD: 'PROD-0041',
+    BLANCO_BIOLOGICO: 'FOL',
+    INGREDIENTE_ACTIVO: 'Alquil alcohol poli glicol éter + Ácido Cítrico',
+    NOMBRE_PRODUCTO: 'MF Redux',
+    GRUPO_QUIMICO: 'Surfactante',
+    MOVIMIENTO_EN_PLANTA: 'Adherente',
+    VIA_DE_INGRESO: 'Superficial',
+    MECANISMO_ACCION: 'Reducción tensión superficial y pH',
+    MODO_DE_ACCION: 'Coadyuvante',
+    TIPO: 'Regulador pH',
+    DOSIS_CC_O_GR_X_LITRO: 0.5,
+    COSTO_DOSIS: 0.04,
+    CATEGORIA: 'NC',
+    IRES_REENTRADA: 0,
+    PRESENTACION: 'Caneca 20 L',
+    CASA_COMERCIAL: 'Agroquímicos Local',
+    REGISTRO_ICA: 'ICA-4821',
+    UM: 'cc',
+    STOCK_MINIMO: 6000,
+    ACTIVO: true
+  },
+  {
+    id: 'SKU-SER',
+    CULTIVO: 'ROSA',
+    COD: 'PROD-0148',
+    BLANCO_BIOLOGICO: 'MV',
+    INGREDIENTE_ACTIVO: 'Bacillus subtilis cepa QST 713',
+    NOMBRE_PRODUCTO: 'Serenade 1.34 SC',
+    GRUPO_QUIMICO: 'FRAC BM02',
+    MOVIMIENTO_EN_PLANTA: 'Protectante',
+    VIA_DE_INGRESO: 'Contacto foliar',
+    MECANISMO_ACCION: 'Lipopéptidos antifúngicos',
+    MODO_DE_ACCION: 'Biofungicida',
+    TIPO: 'Fungicida',
+    DOSIS_CC_O_GR_X_LITRO: 1.0,
+    COSTO_DOSIS: 0.18,
+    CATEGORIA: 'NC',
+    IRES_REENTRADA: 4,
+    PRESENTACION: 'Garrafa 4 L',
+    CASA_COMERCIAL: 'Bayer',
+    REGISTRO_ICA: 'ICA-4410',
+    UM: 'cc',
+    STOCK_MINIMO: 5000,
+    ACTIVO: true
+  },
+  {
+    id: 'SKU-BRI',
+    CULTIVO: 'ROSA',
+    COD: 'PROD-0192',
+    BLANCO_BIOLOGICO: 'AC-TR',
+    INGREDIENTE_ACTIVO: 'Bifentrina',
+    NOMBRE_PRODUCTO: 'Brigada 100 EC',
+    GRUPO_QUIMICO: 'IRAC 3A (Piretroide)',
+    MOVIMIENTO_EN_PLANTA: 'Contacto',
+    VIA_DE_INGRESO: 'Contacto / Ingestión',
+    MECANISMO_ACCION: 'Modulador canales de sodio',
+    MODO_DE_ACCION: 'Choque nervioso',
+    TIPO: 'Insecticida / Acaricida',
+    DOSIS_CC_O_GR_X_LITRO: 1.0,
+    COSTO_DOSIS: 0.22,
+    CATEGORIA: 'II',
+    IRES_REENTRADA: 24,
+    PRESENTACION: 'Litro 1000 cc',
+    CASA_COMERCIAL: 'FMC',
+    REGISTRO_ICA: 'ICA-2998',
+    UM: 'cc',
+    STOCK_MINIMO: 3000,
+    ACTIVO: true
+  },
+  {
+    id: 'SKU-CAP',
+    CULTIVO: 'ROSA',
+    COD: 'PROD-0255',
+    BLANCO_BIOLOGICO: 'AC-TR',
+    INGREDIENTE_ACTIVO: 'Extracto de Ajo - Ají',
+    NOMBRE_PRODUCTO: 'Capsialil',
+    GRUPO_QUIMICO: 'Botánico',
+    MOVIMIENTO_EN_PLANTA: 'Repelente / Contacto',
+    VIA_DE_INGRESO: 'Cuticular / Espiráculos',
+    MECANISMO_ACCION: 'Irritación y repelencia',
+    MODO_DE_ACCION: 'Botánico',
+    TIPO: 'Biorracional',
+    DOSIS_CC_O_GR_X_LITRO: 0.3,
+    COSTO_DOSIS: 0.09,
+    CATEGORIA: 'NA',
+    IRES_REENTRADA: 4,
+    PRESENTACION: 'Litro 1000 cc',
+    CASA_COMERCIAL: 'Ecoflora',
+    REGISTRO_ICA: 'ICA-3911',
+    UM: 'cc',
+    STOCK_MINIMO: 2000,
+    ACTIVO: true
+  }
+];
+
+const INITIAL_ORDERS = [
+  {
+    id: 'OT-0001',
+    crew: 'CUADRILLA 1',
+    status: 'ATENDIDA',
+    planningDate: '2026-12-18',
+    applicationDate: '2026-12-21',
+    responsible: RESPONSIBLE_AGRONOMIST,
+    observations: 'Aplicación matutina en bloques 4B y 6 según programa semanal.',
+    executedAt: '2026-12-22T09:00:00-05:00',
+    blocks: [
+      {
+        id: 'B-101',
+        block: '4B',
+        bays: '2 A LA 10',
+        beds: 80,
+        implement: 'AGUILON 7 SLS',
+        applicationForm: 'PLANTA COMPLETA',
+        litersPerBed: 12,
+        tankCapacity: 480,
+        items: [
+          { skuId: 'SKU-MFR', doseOverride: 0.5 },
+          { skuId: 'SKU-SER', doseOverride: 1.0 },
+          { skuId: 'SKU-BRI', doseOverride: 1.0 },
+          { skuId: 'SKU-CAP', doseOverride: 0.3 }
+        ]
+      },
+      {
+        id: 'B-102',
+        block: '6',
+        bays: '1 A LA 8-16-17-18',
+        beds: 120,
+        implement: 'AGUILON 7 SLS',
+        applicationForm: 'PLANTA COMPLETA',
+        litersPerBed: 12,
+        tankCapacity: 720,
+        items: [
+          { skuId: 'SKU-MFR', doseOverride: 0.5 },
+          { skuId: 'SKU-SER', doseOverride: 1.0 },
+          { skuId: 'SKU-BRI', doseOverride: 1.0 },
+          { skuId: 'SKU-CAP', doseOverride: 0.3 }
+        ]
+      }
+    ]
+  },
+  {
+    id: 'OT-0002',
+    crew: 'CUADRILLA 2',
+    status: 'ATENDIDA',
+    planningDate: '2026-12-18',
+    applicationDate: '2026-12-22',
+    responsible: RESPONSIBLE_AGRONOMIST,
+    observations: 'Foco de ácaros controlado sin novedad.',
+    executedAt: '2026-12-22T14:30:00-05:00',
+    blocks: [
+      {
+        id: 'B-201',
+        block: '20',
+        bays: '4 A LA 7-13-14-18-19',
+        beds: 80,
+        implement: 'AGUILON 7 SLS',
+        applicationForm: 'PLANTA COMPLETA',
+        litersPerBed: 15,
+        tankCapacity: 600,
+        items: [
+          { skuId: 'SKU-MFR', doseOverride: 0.5 },
+          { skuId: 'SKU-OBE', doseOverride: 0.3 }
+        ]
+      }
+    ]
+  },
+  {
+    id: 'OT-0003',
+    crew: 'CUADRILLA 1',
+    status: 'PENDIENTE',
+    planningDate: '2026-12-18',
+    applicationDate: '2026-12-23',
+    responsible: RESPONSIBLE_AGRONOMIST,
+    observations: 'Verificar presión en boquillas enfrentadas.',
+    executedAt: null,
+    blocks: [
+      {
+        id: 'B-301',
+        block: '32',
+        bays: '1 A LA 16',
+        beds: 160,
+        implement: 'AGUILON 7 SLS ENFRENTADO',
+        applicationForm: 'ENFRENTADO',
+        litersPerBed: 15,
+        tankCapacity: 800,
+        items: [
+          { skuId: 'SKU-MFR', doseOverride: 0.5 },
+          { skuId: 'SKU-MAI', doseOverride: 0.5 },
+          { skuId: 'SKU-MIS', doseOverride: 0.35 }
+        ]
+      }
+    ]
+  },
+  {
+    id: 'OT-0004',
+    crew: 'CUADRILLA 3',
+    status: 'POSPUESTA',
+    planningDate: '2026-12-18',
+    applicationDate: '2026-12-24',
+    responsible: RESPONSIBLE_AGRONOMIST,
+    observations: 'Pospuesta del martes al jueves por cosecha pico.',
+    executedAt: null,
+    blocks: [
+      {
+        id: 'B-401',
+        block: '23',
+        bays: '1 A LA 10',
+        beds: 80,
+        implement: 'LANZA EN DUCHA ENCIMA DE FLOR',
+        applicationForm: 'ENCIMA DE FLOR',
+        litersPerBed: 7,
+        tankCapacity: 560,
+        items: [
+          { skuId: 'SKU-MFR', doseOverride: 0.5 },
+          { skuId: 'SKU-DIP', doseOverride: 0.8 },
+          { skuId: 'SKU-CAP', doseOverride: 0.3 }
+        ]
+      }
+    ]
+  }
+];
+
+const INITIAL_MOVEMENTS = [
+  { id: 'MOV-0001', type: 'ENTRADA', skuId: 'SKU-MFR', delta: 20000, date: '2026-12-15', ref: 'FAC-8810', reason: 'Compra inicial caneca 20L', responsible: RESPONSIBLE_AGRONOMIST, orderId: null, reversalOf: null, reversedBy: null },
+  { id: 'MOV-0002', type: 'ENTRADA', skuId: 'SKU-SER', delta: 12000, date: '2026-12-15', ref: 'FAC-8810', reason: 'Ingreso garrafas Serenade', responsible: RESPONSIBLE_AGRONOMIST, orderId: null, reversalOf: null, reversedBy: null },
+  { id: 'MOV-0003', type: 'ENTRADA', skuId: 'SKU-BRI', delta: 8000, date: '2026-12-15', ref: 'FAC-8811', reason: 'Compra Brigada 100 EC', responsible: RESPONSIBLE_AGRONOMIST, orderId: null, reversalOf: null, reversedBy: null },
+  { id: 'MOV-0004', type: 'ENTRADA', skuId: 'SKU-CAP', delta: 6000, date: '2026-12-15', ref: 'FAC-8811', reason: 'Compra Capsialil', responsible: RESPONSIBLE_AGRONOMIST, orderId: null, reversalOf: null, reversedBy: null },
+  { id: 'MOV-0005', type: 'ENTRADA', skuId: 'SKU-OBE', delta: 6000, date: '2026-12-16', ref: 'FAC-8825', reason: 'Ingreso Oberon SC 240', responsible: RESPONSIBLE_AGRONOMIST, orderId: null, reversalOf: null, reversedBy: null },
+  { id: 'MOV-0006', type: 'ENTRADA', skuId: 'SKU-MAI', delta: 4500, date: '2026-12-16', ref: 'FAC-8829', reason: 'Ingreso Mainspring Flora WG', responsible: RESPONSIBLE_AGRONOMIST, orderId: null, reversalOf: null, reversedBy: null },
+  { id: 'MOV-0007', type: 'ENTRADA', skuId: 'SKU-MIS', delta: 12000, date: '2026-12-16', ref: 'FAC-8830', reason: 'Ingreso Misil K', responsible: RESPONSIBLE_AGRONOMIST, orderId: null, reversalOf: null, reversedBy: null },
+  { id: 'MOV-0008', type: 'ENTRADA', skuId: 'SKU-DIP', delta: 5000, date: '2026-12-17', ref: 'FAC-8835', reason: 'Ingreso Dipel WG', responsible: RESPONSIBLE_AGRONOMIST, orderId: null, reversalOf: null, reversedBy: null },
+  { id: 'MOV-0009', type: 'ENTRADA', skuId: 'SKU-NEM', delta: 6000, date: '2026-12-17', ref: 'FAC-8840', reason: 'Ingreso Nemaguard', responsible: RESPONSIBLE_AGRONOMIST, orderId: null, reversalOf: null, reversedBy: null },
+  { id: 'MOV-0010', type: 'SALIDA_OT', skuId: 'SKU-MFR', delta: -1200, date: '2026-12-22', ref: 'OT-0001', reason: 'Salida confirmada OT-0001', responsible: RESPONSIBLE_AGRONOMIST, orderId: 'OT-0001', reversalOf: null, reversedBy: null },
+  { id: 'MOV-0011', type: 'SALIDA_OT', skuId: 'SKU-SER', delta: -2400, date: '2026-12-22', ref: 'OT-0001', reason: 'Salida confirmada OT-0001', responsible: RESPONSIBLE_AGRONOMIST, orderId: 'OT-0001', reversalOf: null, reversedBy: null },
+  { id: 'MOV-0012', type: 'SALIDA_OT', skuId: 'SKU-BRI', delta: -2400, date: '2026-12-22', ref: 'OT-0001', reason: 'Salida confirmada OT-0001', responsible: RESPONSIBLE_AGRONOMIST, orderId: 'OT-0001', reversalOf: null, reversedBy: null },
+  { id: 'MOV-0013', type: 'SALIDA_OT', skuId: 'SKU-CAP', delta: -720, date: '2026-12-22', ref: 'OT-0001', reason: 'Salida confirmada OT-0001', responsible: RESPONSIBLE_AGRONOMIST, orderId: 'OT-0001', reversalOf: null, reversedBy: null },
+  { id: 'MOV-0014', type: 'SALIDA_OT', skuId: 'SKU-MFR', delta: -600, date: '2026-12-22', ref: 'OT-0002', reason: 'Salida confirmada OT-0002', responsible: RESPONSIBLE_AGRONOMIST, orderId: 'OT-0002', reversalOf: null, reversedBy: null },
+  { id: 'MOV-0015', type: 'SALIDA_OT', skuId: 'SKU-OBE', delta: -360, date: '2026-12-22', ref: 'OT-0002', reason: 'Salida confirmada OT-0002', responsible: RESPONSIBLE_AGRONOMIST, orderId: 'OT-0002', reversalOf: null, reversedBy: null },
+  { id: 'MOV-0016', type: 'AJUSTE', skuId: 'SKU-MFR', delta: -150, date: '2026-12-22', ref: 'CONTEO-52', reason: 'Merma por purga de manguera', responsible: RESPONSIBLE_AGRONOMIST, orderId: null, reversalOf: null, reversedBy: null }
+];
+
+const SUPABASE_SQL_SCHEMA = `-- Esquema PostgreSQL / Supabase - FitoControl
+create table if not exists skus (
+  id text primary key,
+  cultivo text default 'ROSA',
+  cod text unique not null,
+  blanco_biologico text,
+  ingrediente_activo text,
+  nombre_producto text not null,
+  grupo_quimico text,
+  movimiento_en_planta text,
+  via_de_ingreso text,
+  mecanismo_accion text,
+  modo_de_accion text,
+  tipo text,
+  dosis_por_litro numeric not null default 0,
+  costo_dosis numeric default 0,
+  categoria text,
+  ires_reentrada_horas numeric default 0,
+  presentacion text,
+  casa_comercial text,
+  registro_ica text,
+  um text check (um in ('cc', 'gr')) default 'cc',
+  stock_minimo numeric default 0,
+  activo boolean default true
+);
+
+create table if not exists ordenes_trabajo (
+  id text primary key,
+  cuadrilla text not null,
+  estado text not null default 'PENDIENTE',
+  fecha_programacion date not null,
+  fecha_aplicacion date not null,
+  responsable text not null default 'Jhon Daza',
+  observaciones text,
+  ejecutada_en timestamptz,
+  bloques jsonb not null default '[]'::jsonb,
+  created_at timestamptz default now()
+);
+
+create table if not exists kardex_movimientos (
+  id text primary key,
+  tipo text check (tipo in ('ENTRADA', 'SALIDA_OT', 'AJUSTE', 'CONTRA_ASIENTO')) not null,
+  sku_id text references skus(id),
+  delta numeric not null,
+  fecha date not null,
+  referencia text,
+  motivo text not null,
+  responsable text not null default 'Jhon Daza',
+  orden_id text references ordenes_trabajo(id),
+  anula_a text,
+  anulado_por text,
+  created_at timestamptz default now()
+);`;
+
+// ============================================================================
+// FUNCIONES DE CÁLCULO AGRONÓMICO, TANQUES Y CONSOLIDACIÓN
+// ============================================================================
+
+function round2(n) {
+  return Math.round((Number(n) || 0) * 100) / 100;
+}
+
+function getIsoDateMeta(dateStr) {
+  if (!dateStr) return { year: '—', week: '—', dayName: '—' };
+  const parts = dateStr.split('-').map(Number);
+  const y = parts[0] || 2026;
+  const m = parts[1] || 1;
+  const d = parts[2] || 1;
+  const utc = new Date(Date.UTC(y, m - 1, d));
+  const dayNum = utc.getUTCDay() || 7;
+  utc.setUTCDate(utc.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(utc.getUTCFullYear(), 0, 1));
+  const week = Math.ceil(((utc - yearStart) / 86400000 + 1) / 7);
+  const days = ['DOMINGO', 'LUNES', 'MARTES', 'MIÉRCOLES', 'JUEVES', 'VIERNES', 'SÁBADO'];
+  const local = new Date(y, m - 1, d);
+  return {
+    year: utc.getUTCFullYear(),
+    week,
+    dayName: days[local.getDay()] || 'LUNES'
+  };
+}
+
+function getNextOtCode(orders) {
+  const max = orders.reduce((acc, o) => {
+    const m = String(o.id || '').match(/(\d+)$/);
+    return Math.max(acc, m ? Number(m[1]) : 0);
+  }, 0);
+  return `OT-${String(max + 1).padStart(4, '0')}`;
+}
+
+function getNextMovCode(movements, offset = 1) {
+  const max = movements.reduce((acc, m) => {
+    const match = String(m.id || '').match(/(\d+)$/);
+    return Math.max(acc, match ? Number(match[1]) : 0);
+  }, 0);
+  return `MOV-${String(max + offset).padStart(4, '0')}`;
+}
+
+/**
+ * Calcula para un bloque de una OT:
+ * - Volumen total de agua = camas * litro/cama
+ * - # Tanques y desglose exacto de agua en Tanque 1 y Tanque 2/restante
+ * - Blanco biológico combinado de la mezcla
+ * - Por cada producto: cantidad en Tanque 1, cantidad en Tanque 2/extra y total bloque
+ */
+function computeBlockMatrix(blockItem, skuMap) {
+  const beds = Math.max(0, Number(blockItem.beds) || 0);
+  const volPerBed = Math.max(0, Number(blockItem.litersPerBed) || 0);
+  const totalWater = round2(beds * volPerBed);
+  const rawCap = Math.max(1, Number(blockItem.tankCapacity) || 600);
+  const numTanks = totalWater > 0 ? Math.max(1, Math.ceil(totalWater / rawCap)) : 0;
+
+  const tank1Water = totalWater <= rawCap ? totalWater : rawCap;
+  const remainingWater = Math.max(0, round2(totalWater - tank1Water));
+  const avgVolPerTank = numTanks > 0 ? round2(totalWater / numTanks) : 0;
+
+  const targetsSet = new Set();
+  const computedItems = (blockItem.items || [])
+    .filter((it) => Boolean(it.skuId))
+    .map((it) => {
+      const sku = skuMap[it.skuId];
+      if (sku?.BLANCO_BIOLOGICO) targetsSet.add(sku.BLANCO_BIOLOGICO);
+      const dose = Number(
+        it.doseOverride !== undefined && it.doseOverride !== ''
+          ? it.doseOverride
+          : sku?.DOSIS_CC_O_GR_X_LITRO || 0
+      );
+      const qtyTank1 = round2(tank1Water * dose);
+      const qtyTank2Extra = round2(remainingWater * dose);
+      const totalQty = round2(totalWater * dose);
+      return {
+        ...it,
+        sku,
+        dose,
+        qtyTank1,
+        qtyTank2Extra,
+        totalQty
+      };
+    });
+
+  const combinedTarget = Array.from(targetsSet).join('-') || '—';
+
+  return {
+    ...blockItem,
+    beds,
+    volPerBed,
+    totalWater,
+    tankCapacity: rawCap,
+    numTanks,
+    tank1Water,
+    remainingWater,
+    avgVolPerTank,
+    combinedTarget,
+    computedItems
+  };
+}
+
+function computeOrderMatrix(order, skuMap) {
+  const meta = getIsoDateMeta(order.applicationDate);
+  const blocks = (order.blocks || []).map((b) => computeBlockMatrix(b, skuMap));
+  const totalWaterAllBlocks = round2(blocks.reduce((acc, b) => acc + b.totalWater, 0));
+  const totalBedsAllBlocks = blocks.reduce((acc, b) => acc + b.beds, 0);
+
+  // Consolidado de requerimientos de producto para toda la OT (suma si un SKU se repite en varios bloques)
+  const reqMap = {};
+  blocks.forEach((b) => {
+    b.computedItems.forEach((it) => {
+      if (!it.skuId) return;
+      if (!reqMap[it.skuId]) {
+        reqMap[it.skuId] = {
+          skuId: it.skuId,
+          sku: it.sku,
+          totalQty: 0,
+          blocksUsed: []
+        };
+      }
+      reqMap[it.skuId].totalQty = round2(reqMap[it.skuId].totalQty + it.totalQty);
+      if (!reqMap[it.skuId].blocksUsed.includes(b.block)) {
+        reqMap[it.skuId].blocksUsed.push(b.block);
+      }
+    });
+  });
+
+  const requirements = Object.values(reqMap);
+  return {
+    meta,
+    blocks,
+    totalWaterAllBlocks,
+    totalBedsAllBlocks,
+    requirements
+  };
+}
+
+function createBlankDraftBlock(index = 1) {
+  return {
+    id: `BLK-DRAFT-${Date.now()}-${index}`,
+    block: '',
+    bays: '',
+    beds: '',
+    implement: '',
+    applicationForm: '',
+    litersPerBed: '',
+    tankCapacity: 600,
+    items: [{ skuId: '', doseOverride: '' }]
+  };
+}
+
+function createBlankDraftOrder() {
+  return {
+    planningDate: TODAY_ISO_DATE,
+    applicationDate: '',
+    crewPreview: '',
+    responsible: RESPONSIBLE_AGRONOMIST,
+    observations: '',
+    blocks: [createBlankDraftBlock(1)]
+  };
+}
+
+function emptySkuTemplate() {
+  return {
+    id: `SKU-${Date.now().toString().slice(-5)}`,
+    CULTIVO: 'ROSA',
+    COD: '',
+    BLANCO_BIOLOGICO: '',
+    INGREDIENTE_ACTIVO: '',
+    NOMBRE_PRODUCTO: '',
+    GRUPO_QUIMICO: '',
+    MOVIMIENTO_EN_PLANTA: '',
+    VIA_DE_INGRESO: '',
+    MECANISMO_ACCION: '',
+    MODO_DE_ACCION: '',
+    TIPO: '',
+    DOSIS_CC_O_GR_X_LITRO: 0.5,
+    COSTO_DOSIS: 0,
+    CATEGORIA: 'III',
+    IRES_REENTRADA: 4,
+    PRESENTACION: '',
+    CASA_COMERCIAL: '',
+    REGISTRO_ICA: '',
+    UM: 'cc',
+    STOCK_MINIMO: 2000,
+    ACTIVO: true
+  };
+}
+
+// ============================================================================
+// SUBCOMPONENTES REUTILIZABLES: PLANILLA MATRICIAL Y CUADRITO DE REQUERIMIENTOS
+// ============================================================================
+
+function OrderRequirementsCard({
+  requirements,
+  inventoryBySku,
+  compact = false,
+  forPrint = false,
+  agronomistName = RESPONSIBLE_AGRONOMIST
+}) {
+  if (!requirements || requirements.length === 0) {
+    return (
+      <div className="bg-white border border-slate-200 rounded-xl p-4 text-xs text-slate-500">
+        Sin insumos calculados en la orden actual.
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className={`rounded-xl border ${
+        forPrint
+          ? 'border-slate-800 bg-white p-3'
+          : 'border-emerald-300 bg-white shadow-xs overflow-hidden'
+      }`}
+    >
+      <div
+        className={`flex flex-wrap items-center justify-between gap-2 ${
+          forPrint
+            ? 'border-b border-slate-800 pb-1.5 mb-2'
+            : 'bg-emerald-50/90 border-b border-emerald-200 px-4 py-2.5'
+        }`}
+      >
+        <div className="flex items-center gap-2">
+          <Package className="w-4 h-4 text-[#15803D]" />
+          <span className="text-xs font-bold uppercase tracking-wide text-slate-900">
+            {forPrint
+              ? 'REQUERIMIENTO Y ENTREGA DE INSUMOS DE LA ORDEN'
+              : 'Requerimiento de Insumos de la Orden'}
+          </span>
+        </div>
+        <span className="text-[11px] font-medium text-[#15803D]">
+          {requirements.length} producto(s)
+        </span>
+      </div>
+
+      <div className={forPrint ? '' : 'overflow-x-auto'}>
+        <table className="w-full text-xs text-left border-collapse">
+          <thead>
+            <tr
+              className={
+                forPrint
+                  ? 'border-b border-slate-700 text-[10px] uppercase bg-slate-100'
+                  : 'border-b border-slate-200 text-[11px] text-slate-600 bg-slate-50/80'
+              }
+            >
+              <th className="py-2 px-3">Código</th>
+              <th className="py-2 px-3">Producto Comercial</th>
+              {!compact && <th className="py-2 px-3">Bloques</th>}
+              <th className="py-2 px-3 text-right">Total Requerido</th>
+              <th className="py-2 px-3 text-right">Equiv. (Kg / L)</th>
+              {!forPrint && <th className="py-2 px-3 text-right">Saldo Disp. Bodega</th>}
+              {!forPrint && <th className="py-2 px-3 text-center">Estado Stock</th>}
+              {forPrint && <th className="py-2 px-3 text-center">Entregado Bodega</th>}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-200">
+            {requirements.map((req) => {
+              const um = req.sku?.UM || 'cc';
+              const convUnit = um.toLowerCase() === 'gr' ? 'Kg' : 'L';
+              const convVal = round2(req.totalQty / 1000);
+              const inv = inventoryBySku?.[req.skuId];
+              const available = inv ? inv.availableBalance : 0;
+              const missing = available < req.totalQty;
+
+              return (
+                <tr key={req.skuId} className={missing && !forPrint ? 'bg-rose-50/60' : ''}>
+                  <td className="py-2 px-3 font-mono text-[11px] text-slate-700">
+                    {req.sku?.COD || req.skuId}
+                  </td>
+                  <td className="py-2 px-3 font-semibold text-slate-900">
+                    {req.sku?.NOMBRE_PRODUCTO || req.skuId}
+                  </td>
+                  {!compact && (
+                    <td className="py-2 px-3 text-slate-600">
+                      {req.blocksUsed.join(', ')}
+                    </td>
+                  )}
+                  <td className="py-2 px-3 text-right font-bold tabular-nums text-slate-900">
+                    {req.totalQty.toLocaleString('es-CO')} {um}
+                  </td>
+                  <td className="py-2 px-3 text-right tabular-nums text-slate-700 font-medium">
+                    {convVal.toLocaleString('es-CO')} {convUnit}
+                  </td>
+                  {!forPrint && (
+                    <td className="py-2 px-3 text-right tabular-nums font-medium">
+                      {available.toLocaleString('es-CO')} {um}
+                    </td>
+                  )}
+                  {!forPrint && (
+                    <td className="py-2 px-3 text-center">
+                      {missing ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-100 text-rose-800 border border-rose-200">
+                          Faltan {round2(req.totalQty - available).toLocaleString('es-CO')} {um}
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-[#15803D] border border-emerald-200">
+                          OK en Bodega
+                        </span>
+                      )}
+                    </td>
+                  )}
+                  {forPrint && (
+                    <td className="py-2 px-3 text-center text-slate-400">____________</td>
+                  )}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      {forPrint && (
+        <div className="grid grid-cols-3 gap-6 pt-6 mt-3 border-t border-slate-400 text-[11px] text-slate-800">
+          <div className="text-center">
+            <div className="border-b border-slate-700 h-6 mb-1" />
+            <span className="font-bold block">Programado y Autorizado por:</span>
+            <span>{agronomistName} · Agrónomo</span>
+          </div>
+          <div className="text-center">
+            <div className="border-b border-slate-700 h-6 mb-1" />
+            <span className="font-bold block">Bodega / Mezcla</span>
+            <span>Entrega de Insumos</span>
+          </div>
+          <div className="text-center">
+            <div className="border-b border-slate-700 h-6 mb-1" />
+            <span className="font-bold block">Recibido Cuadrilla</span>
+            <span>Ejecución en Campo</span>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function FieldMatrixSheet({
+  order,
+  computed,
+  crewLabel,
+  otLabel,
+  forPrint = false,
+  farmName = DEFAULT_FARM_NAME,
+  agronomistName = RESPONSIBLE_AGRONOMIST
+}) {
+  const { meta, blocks, totalWaterAllBlocks, totalBedsAllBlocks } = computed;
+  const responsibleName = order.responsible || agronomistName;
+
+  return (
+    <div
+      className={`bg-white ${
+        forPrint
+          ? 'border-2 border-slate-900 p-3 text-slate-950'
+          : 'border border-slate-300 rounded-xl p-4 shadow-xs overflow-x-auto'
+      }`}
+    >
+      <div className="border-2 border-slate-800 mb-3">
+        <div className="grid grid-cols-12 divide-x divide-slate-800 text-xs">
+          <div className="col-span-12 md:col-span-8 p-2.5 flex flex-col justify-center items-center text-center bg-emerald-50/50">
+            <div className="text-xs sm:text-sm font-extrabold tracking-wide text-slate-900 uppercase">
+              PROGRAMA DE CONTROL DE ASPERSIÓN SEMANAL
+            </div>
+            <div className="text-xs font-bold text-[#15803D] uppercase">
+              {farmName}
+            </div>
+          </div>
+          <div className="col-span-12 md:col-span-4 grid grid-cols-2 divide-x divide-y divide-slate-800 text-[11px]">
+            <div className="p-1.5">
+              <span className="text-slate-500 block text-[9px] uppercase font-semibold">ORDEN</span>
+              <strong className="font-mono text-xs">{otLabel || 'NUEVA OT'}</strong>
+            </div>
+            <div className="p-1.5">
+              <span className="text-slate-500 block text-[9px] uppercase font-semibold">SEMANA / AÑO</span>
+              <strong>
+                SEM {meta.week} · {meta.year}
+              </strong>
+            </div>
+            <div className="p-1.5">
+              <span className="text-slate-500 block text-[9px] uppercase font-semibold">PROGRAMADO POR</span>
+              <strong>{responsibleName}</strong>
+            </div>
+            <div className="p-1.5">
+              <span className="text-slate-500 block text-[9px] uppercase font-semibold">CUADRILLA</span>
+              <strong>{crewLabel || order.crew || 'SIN ASIGNAR'}</strong>
+            </div>
+          </div>
+        </div>
+        <div className="border-t border-slate-800 px-3 py-1.5 bg-slate-50 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+          <div>
+            <strong>DÍA / FECHA APLICACIÓN:</strong>{' '}
+            {order.applicationDate ? `${meta.dayName} (${order.applicationDate})` : '—'}
+          </div>
+          <div>
+            <strong>FECHA PROGRAMACIÓN:</strong> {order.planningDate || '—'}
+          </div>
+          <div>
+            <strong>TOTALES:</strong> {blocks.length} Bloque(s) · {totalBedsAllBlocks} Camas ·{' '}
+            {totalWaterAllBlocks.toLocaleString('es-CO')} L Agua
+          </div>
+        </div>
+      </div>
+
+      <div className="overflow-x-auto">
+        <table className="w-full text-[11px] border-collapse border border-slate-800">
+          <thead>
+            <tr className="bg-slate-100 text-slate-900 uppercase text-[10px] font-bold">
+              <th className="border border-slate-700 px-2 py-1.5 text-center">Día</th>
+              <th className="border border-slate-700 px-2 py-1.5 text-center">Bloque</th>
+              <th className="border border-slate-700 px-2 py-1.5 text-center"># Camas</th>
+              <th className="border border-slate-700 px-2 py-1.5 text-left">Implemento / Naves</th>
+              <th className="border border-slate-700 px-2 py-1.5 text-center">Blanco Biológico</th>
+              <th className="border border-slate-700 px-2 py-1.5 text-left">Forma de Aplicación</th>
+              <th className="border border-slate-700 px-1.5 py-1.5 text-center">Vol/Cama</th>
+              <th className="border border-slate-700 px-1.5 py-1.5 text-center"># Tanq.</th>
+              <th className="border border-slate-700 px-2 py-1.5 text-right">Vol. Total (L)</th>
+              <th className="border border-slate-700 px-2 py-1.5 text-right">Vol/Tanque (L)</th>
+              <th className="border border-slate-700 px-2 py-1.5 text-left bg-emerald-50">Producto</th>
+              <th className="border border-slate-700 px-2 py-1.5 text-left bg-emerald-50">Ingrediente Activo</th>
+              <th className="border border-slate-700 px-1.5 py-1.5 text-right bg-emerald-50">Dosis</th>
+              <th className="border border-slate-700 px-2 py-1.5 text-right bg-emerald-50">Cant. Tanq 1</th>
+              <th className="border border-slate-700 px-2 py-1.5 text-right bg-emerald-50">Cant. Restante</th>
+              <th className="border border-slate-700 px-2 py-1.5 text-right bg-emerald-100/80">Total Bloque</th>
+              <th className="border border-slate-700 px-1.5 py-1.5 text-center">REI</th>
+              <th className="border border-slate-700 px-1.5 py-1.5 text-center">Cat. Tox</th>
+            </tr>
+          </thead>
+          <tbody>
+            {blocks.map((b) => {
+              const rowSpan = Math.max(1, b.computedItems.length);
+              if (b.computedItems.length === 0) {
+                return (
+                  <tr key={b.id} className="border-t-2 border-slate-800">
+                    <td className="border border-slate-600 px-2 py-2 text-center font-semibold">{meta.dayName}</td>
+                    <td className="border border-slate-600 px-2 py-2 text-center font-bold">{b.block || '—'}</td>
+                    <td className="border border-slate-600 px-2 py-2 text-center tabular-nums">{b.beds || '—'}</td>
+                    <td className="border border-slate-600 px-2 py-2">
+                      <div className="font-semibold">{b.implement || '—'}</div>
+                      {b.bays && <div className="text-[10px] text-slate-600">NAVE {b.bays}</div>}
+                    </td>
+                    <td className="border border-slate-600 px-2 py-2 text-center">—</td>
+                    <td className="border border-slate-600 px-2 py-2">{b.applicationForm || '—'}</td>
+                    <td className="border border-slate-600 px-1.5 py-2 text-center tabular-nums">{b.volPerBed || '—'}</td>
+                    <td className="border border-slate-600 px-1.5 py-2 text-center tabular-nums">{b.numTanks || '—'}</td>
+                    <td className="border border-slate-600 px-2 py-2 text-right tabular-nums font-semibold">{b.totalWater || '—'}</td>
+                    <td className="border border-slate-600 px-2 py-2 text-right tabular-nums">
+                      {b.totalWater > 0 ? b.tank1Water.toFixed(1) : '—'}
+                    </td>
+                    <td colSpan={8} className="border border-slate-600 px-3 py-2 text-center text-slate-400">
+                      Pendiente seleccionar productos
+                    </td>
+                  </tr>
+                );
+              }
+
+              return b.computedItems.map((it, idx) => (
+                <tr
+                  key={`${b.id}-${it.skuId}-${idx}`}
+                  className={idx === 0 ? 'border-t-2 border-slate-800' : 'border-t border-slate-300'}
+                >
+                  {idx === 0 && (
+                    <>
+                      <td rowSpan={rowSpan} className="border border-slate-700 px-2 py-2 text-center font-semibold align-top">
+                        {meta.dayName}
+                      </td>
+                      <td rowSpan={rowSpan} className="border border-slate-700 px-2 py-2 text-center font-extrabold text-sm align-top bg-slate-50/70">
+                        {b.block}
+                      </td>
+                      <td rowSpan={rowSpan} className="border border-slate-700 px-2 py-2 text-center tabular-nums font-semibold align-top">
+                        {b.beds}
+                      </td>
+                      <td rowSpan={rowSpan} className="border border-slate-700 px-2 py-2 align-top">
+                        <div className="font-bold text-slate-900">{b.implement}</div>
+                        {b.bays && <div className="text-[10px] text-slate-600 font-medium">NAVE {b.bays}</div>}
+                      </td>
+                      <td rowSpan={rowSpan} className="border border-slate-700 px-2 py-2 text-center font-semibold align-top">
+                        {b.combinedTarget}
+                      </td>
+                      <td rowSpan={rowSpan} className="border border-slate-700 px-2 py-2 font-medium align-top">
+                        {b.applicationForm}
+                      </td>
+                      <td rowSpan={rowSpan} className="border border-slate-700 px-1.5 py-2 text-center tabular-nums align-top">
+                        {b.volPerBed}
+                      </td>
+                      <td rowSpan={rowSpan} className="border border-slate-700 px-1.5 py-2 text-center tabular-nums font-bold align-top">
+                        {b.numTanks}
+                      </td>
+                      <td rowSpan={rowSpan} className="border border-slate-700 px-2 py-2 text-right tabular-nums font-bold align-top">
+                        {b.totalWater.toLocaleString('es-CO')}
+                      </td>
+                      <td rowSpan={rowSpan} className="border border-slate-700 px-2 py-2 text-right tabular-nums align-top">
+                        <div>{b.tank1Water.toFixed(1)}</div>
+                        {b.remainingWater > 0 && (
+                          <div className="text-[9px] text-slate-500">
+                            Rest: {b.remainingWater.toFixed(1)} L
+                          </div>
+                        )}
+                      </td>
+                    </>
+                  )}
+                  <td className="border border-slate-600 px-2 py-1.5 font-bold text-slate-900">
+                    {it.sku?.NOMBRE_PRODUCTO || it.skuId}
+                  </td>
+                  <td className="border border-slate-600 px-2 py-1.5 text-slate-700 max-w-[200px]">
+                    {it.sku?.INGREDIENTE_ACTIVO || '-'}
+                  </td>
+                  <td className="border border-slate-600 px-1.5 py-1.5 text-right tabular-nums font-medium">
+                    {it.dose.toFixed(2)}
+                  </td>
+                  <td className="border border-slate-600 px-2 py-1.5 text-right tabular-nums font-semibold">
+                    {it.qtyTank1.toLocaleString('es-CO')}
+                  </td>
+                  <td className="border border-slate-600 px-2 py-1.5 text-right tabular-nums text-slate-700">
+                    {it.qtyTank2Extra.toLocaleString('es-CO')}
+                  </td>
+                  <td className="border border-slate-600 px-2 py-1.5 text-right tabular-nums font-bold bg-emerald-50/50">
+                    {it.totalQty.toLocaleString('es-CO')} {it.sku?.UM || 'cc'}
+                  </td>
+                  <td className="border border-slate-600 px-1.5 py-1.5 text-center tabular-nums">
+                    {it.sku?.IRES_REENTRADA ?? 0}h
+                  </td>
+                  <td className="border border-slate-600 px-1.5 py-1.5 text-center font-semibold">
+                    {it.sku?.CATEGORIA || 'NA'}
+                  </td>
+                </tr>
+              ));
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      {order.observations && (
+        <div className="mt-2.5 border border-slate-700 px-3 py-1.5 text-[11px] bg-slate-50">
+          <strong>OBSERVACIONES:</strong> {order.observations}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ============================================================================
+// COMPONENTE PRINCIPAL DE LA PWA
+// ============================================================================
+
+export default function App() {
+  const importFileRef = useRef(null);
+
+  const savedState = useMemo(() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  // Autenticación de acceso a FitoControl
+  const [isAuthenticated, setIsAuthenticated] = useState(() => {
+    try {
+      return sessionStorage.getItem(AUTH_SESSION_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const [loginUser, setLoginUser] = useState('');
+  const [loginPass, setLoginPass] = useState('');
+  const [showLoginPass, setShowLoginPass] = useState(false);
+  const [loginError, setLoginError] = useState('');
+
+  // Navegación principal
+  const [activeTab, setActiveTab] = useState('programming');
+  const [configModalOpen, setConfigModalOpen] = useState(false);
+  const [isOnline, setIsOnline] = useState(true);
+  const [toast, setToast] = useState(null);
+  const [alertBanner, setAlertBanner] = useState(null);
+
+  // Parámetros configurables del cliente (Finca y Agrónomo)
+  const [tenant, setTenant] = useState(
+    savedState?.tenant || {
+      farmName: DEFAULT_FARM_NAME,
+      agronomist: RESPONSIBLE_AGRONOMIST
+    }
+  );
+
+  // Estado persistente de negocio
+  const [skus, setSkus] = useState(savedState?.skus || INITIAL_SKUS);
+  const [lists, setLists] = useState(savedState?.lists || INITIAL_LISTS);
+  const [orders, setOrders] = useState(savedState?.orders || INITIAL_ORDERS);
+  const [movements, setMovements] = useState(savedState?.movements || INITIAL_MOVEMENTS);
+  const [draft, setDraft] = useState(savedState?.draft || createBlankDraftOrder());
+  const [supabaseCfg, setSupabaseCfg] = useState(
+    savedState?.supabaseCfg || {
+      url: 'https://fitocontrol-cloud.supabase.co',
+      anonKey: '',
+      connected: false
+    }
+  );
+
+  // Sub-estados Módulo 1: Programación
+  const [progViewMode, setProgViewMode] = useState('split');
+  const [assignModalOpen, setAssignModalOpen] = useState(false);
+  const [selectedCrewForOt, setSelectedCrewForOt] = useState('CUADRILLA 1');
+
+  // Sub-estados Módulo 2: Histórico de OT e Impresión
+  const [otSearch, setOtSearch] = useState('');
+  const [otStatusFilter, setOtStatusFilter] = useState('ALL');
+  const [otCrewFilter, setOtCrewFilter] = useState('ALL');
+  const [otDateFilter, setOtDateFilter] = useState('');
+  const [detailOrderId, setDetailOrderId] = useState(null);
+  const [editingOrderDraft, setEditingOrderDraft] = useState(null);
+  const [printingOrderId, setPrintingOrderId] = useState(null);
+
+  // Sub-estados Módulo 3: Inventarios y Kardex
+  const [invSubTab, setInvSubTab] = useState('summary'); // 'summary' | 'kardex'
+  const [entryModalOpen, setEntryModalOpen] = useState(false);
+  const [adjustModalOpen, setAdjustModalOpen] = useState(false);
+  const [reverseTargetMov, setReverseTargetMov] = useState(null);
+  const [reverseReason, setReverseReason] = useState('');
+  const [entryForm, setEntryForm] = useState({
+    skuId: 'SKU-MFR',
+    qty: 4000,
+    date: '2026-12-22',
+    ref: '',
+    note: ''
+  });
+  const [adjustForm, setAdjustForm] = useState({
+    skuId: 'SKU-MFR',
+    delta: -100,
+    date: '2026-12-22',
+    reason: 'Ajuste por conteo físico en bodega'
+  });
+
+  // Sub-estados Módulo 4: Maestros (SKUS y LISTAS)
+  const [mastersSubTab, setMastersSubTab] = useState('skus'); // 'skus' | 'lists'
+  const [skuSearch, setSkuSearch] = useState('');
+  const [skuEditor, setSkuEditor] = useState(null); // null | { mode: 'create'|'edit', data }
+  const [skuDeleteTarget, setSkuDeleteTarget] = useState(null);
+  const [activeListCategory, setActiveListCategory] = useState('implements'); // 'statuses' | 'implements' | 'forms' | 'crews' | 'blocks'
+  const [newListItemName, setNewListItemName] = useState('');
+  const [newBlockRef, setNewBlockRef] = useState({
+    code: '',
+    bays: '',
+    beds: 80,
+    defaultLitersPerBed: 15,
+    defaultTankCap: 600
+  });
+
+  // Persistencia automática en localStorage
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({
+          tenant,
+          skus,
+          lists,
+          orders,
+          movements,
+          draft,
+          supabaseCfg
+        })
+      );
+    } catch {
+      // Ignorar cuota llena en modo privado
+    }
+  }, [tenant, skus, lists, orders, movements, draft, supabaseCfg]);
+
+  // Registro dinámico de Manifest PWA y Service Worker
+  useEffect(() => {
+    try {
+      const manifest = {
+        name: 'FitoControl · Gestión Fitosanitaria y Bodega',
+        short_name: 'FitoControl',
+        start_url: '.',
+        display: 'standalone',
+        background_color: '#F6F7F5',
+        theme_color: '#15803D'
+      };
+      const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+      const url = URL.createObjectURL(blob);
+      let link = document.querySelector('link[rel="manifest"]');
+      if (!link) {
+        link = document.createElement('link');
+        link.rel = 'manifest';
+        document.head.appendChild(link);
+      }
+      link.href = url;
+
+      if ('serviceWorker' in navigator) {
+        const swCode = `self.addEventListener('install', () => self.skipWaiting()); self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));`;
+        const swBlob = new Blob([swCode], { type: 'application/javascript' });
+        const swUrl = URL.createObjectURL(swBlob);
+        navigator.serviceWorker.register(swUrl).catch(() => {});
+      }
+
+      return () => URL.revokeObjectURL(url);
+    } catch {
+      return undefined;
+    }
+  }, []);
+
+  const showToast = (msg) => {
+    setToast(msg);
+    setTimeout(() => setToast((prev) => (prev === msg ? null : prev)), 3200);
+  };
+
+  const activeAgronomist = tenant.agronomist?.trim() || RESPONSIBLE_AGRONOMIST;
+  const activeFarmName = tenant.farmName?.trim() || DEFAULT_FARM_NAME;
+
+  const handleLoginSubmit = (e) => {
+    e.preventDefault();
+    const normalizedUser = loginUser.trim().toUpperCase();
+    if (normalizedUser === VALID_USERNAME && loginPass === VALID_PASSWORD) {
+      setIsAuthenticated(true);
+      setLoginError('');
+      setLoginPass('');
+      try {
+        sessionStorage.setItem(AUTH_SESSION_KEY, 'true');
+      } catch {
+        // Ignorar restricción de storage
+      }
+    } else {
+      setLoginError('Credenciales inválidas. Verifica usuario y contraseña.');
+    }
+  };
+
+  const handleLogout = () => {
+    setIsAuthenticated(false);
+    setLoginUser('');
+    setLoginPass('');
+    setLoginError('');
+    try {
+      sessionStorage.removeItem(AUTH_SESSION_KEY);
+    } catch {
+      // Ignorar restricción de storage
+    }
+  };
+
+  const skuMap = useMemo(() => {
+    const map = {};
+    skus.forEach((s) => {
+      map[s.id] = s;
+    });
+    return map;
+  }, [skus]);
+
+  // ==========================================================================
+  // CÁLCULO DE INVENTARIOS Y KARDEX (SIN FEFO)
+  // ==========================================================================
+
+  const inventoryBySku = useMemo(() => {
+    const data = {};
+    skus.forEach((s) => {
+      data[s.id] = {
+        sku: s,
+        entries: 0,
+        confirmedOutputs: 0,
+        netAdjustments: 0,
+        physicalBalance: 0,
+        pendingOutputs: 0,
+        availableBalance: 0
+      };
+    });
+
+    // 1. Sumar movimientos históricos del Kardex
+    movements.forEach((m) => {
+      const row = data[m.skuId];
+      if (!row) return;
+      const val = Number(m.delta) || 0;
+      if (m.type === 'ENTRADA') {
+        row.entries = round2(row.entries + val);
+      } else if (m.type === 'SALIDA_OT') {
+        row.confirmedOutputs = round2(row.confirmedOutputs + Math.abs(val));
+      } else if (m.type === 'AJUSTE') {
+        row.netAdjustments = round2(row.netAdjustments + val);
+      } else if (m.type === 'CONTRA_ASIENTO') {
+        // El contra-asiento revierte el efecto según a quién anula
+        const orig = movements.find((x) => x.id === m.reversalOf);
+        if (orig?.type === 'ENTRADA') {
+          row.entries = round2(row.entries + val);
+        } else if (orig?.type === 'SALIDA_OT') {
+          row.confirmedOutputs = round2(row.confirmedOutputs - val);
+        } else {
+          row.netAdjustments = round2(row.netAdjustments + val);
+        }
+      }
+    });
+
+    // 2. Sumar Salidas Pendientes (OTs en estado PENDIENTE o POSPUESTA o personalizados activos no cerrados)
+    orders.forEach((o) => {
+      if (o.status === 'ATENDIDA' || o.status === 'CANCELADA') return;
+      const computed = computeOrderMatrix(o, skuMap);
+      computed.requirements.forEach((req) => {
+        if (data[req.skuId]) {
+          data[req.skuId].pendingOutputs = round2(data[req.skuId].pendingOutputs + req.totalQty);
+        }
+      });
+    });
+
+    // 3. Calcular Saldo Físico y Saldo Disponible Real
+    Object.values(data).forEach((row) => {
+      row.physicalBalance = round2(row.entries - row.confirmedOutputs + row.netAdjustments);
+      row.availableBalance = round2(row.physicalBalance - row.pendingOutputs);
+    });
+
+    return data;
+  }, [skus, movements, orders, skuMap]);
+
+  // ==========================================================================
+  // CÁLCULO DE SEMÁFORO REI POR BLOQUE
+  // ==========================================================================
+
+  const reiStatusList = useMemo(() => {
+    const nowMs = new Date(DEFAULT_NOW_ISO).getTime();
+    const blockMap = {};
+
+    // Inicializar con bloques de referencia
+    lists.blocks.forEach((b) => {
+      blockMap[b.code] = {
+        blockCode: b.code,
+        bays: b.bays,
+        hasHistory: false,
+        locked: false,
+        orderId: null,
+        executedAt: null,
+        restrictiveProduct: null,
+        iresHours: 0,
+        allowedEntryAt: null,
+        remainingHours: 0
+      };
+    });
+
+    orders
+      .filter((o) => o.status === 'ATENDIDA' && o.executedAt)
+      .forEach((o) => {
+        const execMs = new Date(o.executedAt).getTime();
+        (o.blocks || []).forEach((b) => {
+          let maxIres = -1;
+          let restrictiveSku = null;
+          (b.items || []).forEach((it) => {
+            const s = skuMap[it.skuId];
+            const h = Number(s?.IRES_REENTRADA) || 0;
+            if (h > maxIres) {
+              maxIres = h;
+              restrictiveSku = s;
+            }
+          });
+          if (maxIres < 0) maxIres = 0;
+          const allowedMs = execMs + maxIres * 3600000;
+          const remHours = Math.max(0, round2((allowedMs - nowMs) / 3600000));
+
+          const prev = blockMap[b.block];
+          if (!prev || !prev.allowedEntryAt || allowedMs > new Date(prev.allowedEntryAt).getTime()) {
+            blockMap[b.block] = {
+              blockCode: b.block,
+              bays: b.bays || prev?.bays || '',
+              hasHistory: true,
+              locked: remHours > 0,
+              orderId: o.id,
+              executedAt: o.executedAt,
+              restrictiveProduct: restrictiveSku?.NOMBRE_PRODUCTO || 'Sin restricción',
+              iresHours: maxIres,
+              allowedEntryAt: new Date(allowedMs).toISOString(),
+              remainingHours: remHours
+            };
+          }
+        });
+      });
+
+    return Object.values(blockMap).sort((a, b) => Number(b.locked) - Number(a.locked));
+  }, [orders, lists.blocks, skuMap]);
+
+  const activeReiCount = useMemo(
+    () => reiStatusList.filter((r) => r.locked).length,
+    [reiStatusList]
+  );
+
+  // ==========================================================================
+  // LÓGICA DE PROGRAMACIÓN Y GENERACIÓN DE OT
+  // ==========================================================================
+
+  const draftComputed = useMemo(() => computeOrderMatrix(draft, skuMap), [draft, skuMap]);
+  const nextOtCode = useMemo(() => getNextOtCode(orders), [orders]);
+
+  const updateDraftBlock = (blockId, patch) => {
+    setDraft((prev) => ({
+      ...prev,
+      blocks: prev.blocks.map((b) => (b.id === blockId ? { ...b, ...patch } : b))
+    }));
+  };
+
+  const handleSelectReferenceBlock = (blockId, refCode) => {
+    const found = lists.blocks.find((x) => x.code === refCode);
+    if (!found) {
+      updateDraftBlock(blockId, { block: refCode });
+      return;
+    }
+    updateDraftBlock(blockId, {
+      block: found.code,
+      bays: found.bays,
+      beds: found.beds,
+      litersPerBed: found.defaultLitersPerBed,
+      tankCapacity: found.defaultTankCap
+    });
+  };
+
+  const handleClearProgrammingSheet = () => {
+    setDraft(createBlankDraftOrder());
+    setAlertBanner(null);
+    showToast('Hoja de programación limpia.');
+  };
+
+  const handleOpenAssignModal = () => {
+    if (!draft.applicationDate) {
+      setAlertBanner('Selecciona la Fecha de Aplicación antes de guardar y asignar.');
+      return;
+    }
+    const invalidBlock = draft.blocks.find(
+      (b) =>
+        !String(b.block || '').trim() ||
+        Number(b.beds) <= 0 ||
+        Number(b.litersPerBed) <= 0 ||
+        !String(b.implement || '').trim() ||
+        !String(b.applicationForm || '').trim()
+    );
+    if (invalidBlock) {
+      setAlertBanner(
+        'Completa Bloque, Camas, Vol/Cama, Implemento y Forma de Aplicación en todos los bloques.'
+      );
+      return;
+    }
+    const hasValidProduct = draft.blocks.every((b) =>
+      (b.items || []).some((it) => Boolean(it.skuId) && Number(it.doseOverride) > 0)
+    );
+    if (!hasValidProduct) {
+      setAlertBanner('Selecciona al menos un producto con dosis válida en cada bloque.');
+      return;
+    }
+
+    setAlertBanner(null);
+    const firstActiveCrew = lists.crews.find((c) => c.active)?.name || 'CUADRILLA 1';
+    setSelectedCrewForOt(firstActiveCrew);
+    setAssignModalOpen(true);
+  };
+
+  const handleConfirmGenerateOt = () => {
+    const cleanedBlocks = draft.blocks.map((b) => ({
+      ...b,
+      beds: Number(b.beds) || 0,
+      litersPerBed: Number(b.litersPerBed) || 0,
+      tankCapacity: Number(b.tankCapacity) || 600,
+      items: (b.items || [])
+        .filter((it) => Boolean(it.skuId))
+        .map((it) => ({
+          skuId: it.skuId,
+          doseOverride: Number(it.doseOverride) || 0
+        }))
+    }));
+
+    const newOt = {
+      id: nextOtCode,
+      crew: selectedCrewForOt,
+      status: 'PENDIENTE',
+      planningDate: draft.planningDate || TODAY_ISO_DATE,
+      applicationDate: draft.applicationDate,
+      responsible: activeAgronomist,
+      observations: draft.observations || '',
+      executedAt: null,
+      blocks: JSON.parse(JSON.stringify(cleanedBlocks))
+    };
+
+    setOrders((prev) => [newOt, ...prev]);
+    // Limpiar por completo la hoja de programación para permitir iniciar una nueva OT de inmediato
+    setDraft(createBlankDraftOrder());
+    setAssignModalOpen(false);
+    setAlertBanner(null);
+    showToast(`${newOt.id} asignada a ${selectedCrewForOt}. Hoja lista para nueva orden.`);
+  };
+
+  // ==========================================================================
+  // LÓGICA DE EDICIÓN DE OT, CAMBIO DE ESTADO Y SINCRONIZACIÓN CON KARDEX
+  // ==========================================================================
+
+  const openOrderDetail = (order) => {
+    setDetailOrderId(order.id);
+    setEditingOrderDraft(JSON.parse(JSON.stringify(order)));
+  };
+
+  const handleSaveOrderChanges = (nextStatusOverride = null) => {
+    if (!editingOrderDraft) return;
+    const prevOrder = orders.find((o) => o.id === editingOrderDraft.id);
+    if (!prevOrder) return;
+
+    const targetStatus = nextStatusOverride || editingOrderDraft.status;
+    const wasAttended = prevOrder.status === 'ATENDIDA';
+    const willBeAttended = targetStatus === 'ATENDIDA';
+
+    const updatedOrder = {
+      ...editingOrderDraft,
+      status: targetStatus,
+      planningDate: prevOrder.planningDate,
+      responsible: prevOrder.responsible || activeAgronomist,
+      executedAt: willBeAttended
+        ? prevOrder.executedAt || DEFAULT_NOW_ISO
+        : targetStatus === 'CANCELADA'
+        ? prevOrder.executedAt
+        : null
+    };
+
+    if (!wasAttended && willBeAttended) {
+      const comp = computeOrderMatrix(updatedOrder, skuMap);
+      const newMovs = comp.requirements.map((req, idx) => ({
+        id: getNextMovCode(movements, idx + 1),
+        type: 'SALIDA_OT',
+        skuId: req.skuId,
+        delta: -Math.abs(req.totalQty),
+        date: updatedOrder.applicationDate,
+        ref: updatedOrder.id,
+        reason: `Salida confirmada ${updatedOrder.id}`,
+        responsible: activeAgronomist,
+        orderId: updatedOrder.id,
+        reversalOf: null,
+        reversedBy: null
+      }));
+      setMovements((prev) => [...newMovs, ...prev]);
+    }
+
+    if (wasAttended && !willBeAttended) {
+      const activeOtMovs = movements.filter(
+        (m) => m.orderId === updatedOrder.id && m.type === 'SALIDA_OT' && !m.reversedBy
+      );
+      if (activeOtMovs.length > 0) {
+        let offset = 1;
+        const reversals = [];
+        const reversalMap = {};
+        activeOtMovs.forEach((m) => {
+          const revId = getNextMovCode(movements, offset++);
+          reversalMap[m.id] = revId;
+          reversals.push({
+            id: revId,
+            type: 'CONTRA_ASIENTO',
+            skuId: m.skuId,
+            delta: Math.abs(m.delta),
+            date: TODAY_ISO_DATE,
+            ref: updatedOrder.id,
+            reason: `Reversión por cambio de estado de ${updatedOrder.id} a ${targetStatus}`,
+            responsible: activeAgronomist,
+            orderId: updatedOrder.id,
+            reversalOf: m.id,
+            reversedBy: null
+          });
+        });
+        setMovements((prev) => [
+          ...reversals,
+          ...prev.map((m) => (reversalMap[m.id] ? { ...m, reversedBy: reversalMap[m.id] } : m))
+        ]);
+      }
+    }
+
+    setOrders((prev) => prev.map((o) => (o.id === updatedOrder.id ? updatedOrder : o)));
+    setEditingOrderDraft(updatedOrder);
+    showToast(`Orden ${updatedOrder.id} actualizada (${targetStatus}).`);
+  };
+
+  // ==========================================================================
+  // LÓGICA DE INVENTARIO: ENTRADAS, AJUSTES Y CONTRA-ASIENTOS BLINDADOS
+  // ==========================================================================
+
+  const handleRegisterEntry = (e) => {
+    e.preventDefault();
+    const qty = Number(entryForm.qty) || 0;
+    if (qty <= 0) {
+      setAlertBanner('La cantidad de entrada debe ser mayor a cero.');
+      return;
+    }
+    const mov = {
+      id: getNextMovCode(movements),
+      type: 'ENTRADA',
+      skuId: entryForm.skuId,
+      delta: round2(qty),
+      date: entryForm.date || TODAY_ISO_DATE,
+      ref: entryForm.ref.trim() || 'REM-S/N',
+      reason: entryForm.note.trim() || 'Entrada de producto a bodega',
+      responsible: activeAgronomist,
+      orderId: null,
+      reversalOf: null,
+      reversedBy: null
+    };
+    setMovements((prev) => [mov, ...prev]);
+    setEntryModalOpen(false);
+    setEntryForm((prev) => ({ ...prev, ref: '', note: '' }));
+    showToast(`Entrada registrada (${mov.id}).`);
+  };
+
+  const handleRegisterAdjustment = (e) => {
+    e.preventDefault();
+    const delta = Number(adjustForm.delta) || 0;
+    if (delta === 0 || !adjustForm.reason.trim()) {
+      setAlertBanner('Indica una cantidad distinta de 0 y un motivo obligatorio.');
+      return;
+    }
+    const mov = {
+      id: getNextMovCode(movements),
+      type: 'AJUSTE',
+      skuId: adjustForm.skuId,
+      delta: round2(delta),
+      date: adjustForm.date || TODAY_ISO_DATE,
+      ref: 'AJUSTE-BODEGA',
+      reason: adjustForm.reason.trim(),
+      responsible: activeAgronomist,
+      orderId: null,
+      reversalOf: null,
+      reversedBy: null
+    };
+    setMovements((prev) => [mov, ...prev]);
+    setAdjustModalOpen(false);
+    showToast(`Ajuste aplicado (${mov.id}).`);
+  };
+
+  const handleConfirmContraAsiento = (e) => {
+    e.preventDefault();
+    if (!reverseTargetMov || reverseTargetMov.reversedBy || reverseTargetMov.type === 'CONTRA_ASIENTO') {
+      return;
+    }
+    if (!reverseReason.trim()) {
+      setAlertBanner('El motivo de anulación es obligatorio.');
+      return;
+    }
+    const revId = getNextMovCode(movements);
+    const reversal = {
+      id: revId,
+      type: 'CONTRA_ASIENTO',
+      skuId: reverseTargetMov.skuId,
+      delta: -Number(reverseTargetMov.delta),
+      date: TODAY_ISO_DATE,
+      ref: `ANULA-${reverseTargetMov.id}`,
+      reason: reverseReason.trim(),
+      responsible: activeAgronomist,
+      orderId: reverseTargetMov.orderId,
+      reversalOf: reverseTargetMov.id,
+      reversedBy: null
+    };
+    setMovements((prev) => [
+      reversal,
+      ...prev.map((m) => (m.id === reverseTargetMov.id ? { ...m, reversedBy: revId } : m))
+    ]);
+    setReverseTargetMov(null);
+    setReverseReason('');
+    showToast(`Contra-asiento ${revId} registrado.`);
+  };
+
+  // ==========================================================================
+  // LÓGICA DE MAESTROS: CRUD SKUS Y LISTAS EDITABLES CON PROTECCIÓN DE USO
+  // ==========================================================================
+
+  const isSkuUsed = (skuId) => {
+    const usedInOrders = orders.some((o) =>
+      (o.blocks || []).some((b) => (b.items || []).some((i) => i.skuId === skuId))
+    );
+    const usedInKardex = movements.some((m) => m.skuId === skuId);
+    return usedInOrders || usedInKardex;
+  };
+
+  const handleSaveSku = (e) => {
+    e.preventDefault();
+    if (!skuEditor) return;
+    const d = {
+      ...skuEditor.data,
+      COD: String(skuEditor.data.COD || '').trim().toUpperCase(),
+      NOMBRE_PRODUCTO: String(skuEditor.data.NOMBRE_PRODUCTO || '').trim(),
+      DOSIS_CC_O_GR_X_LITRO: Number(skuEditor.data.DOSIS_CC_O_GR_X_LITRO) || 0,
+      COSTO_DOSIS: Number(skuEditor.data.COSTO_DOSIS) || 0,
+      IRES_REENTRADA: Number(skuEditor.data.IRES_REENTRADA) || 0,
+      STOCK_MINIMO: Number(skuEditor.data.STOCK_MINIMO) || 0
+    };
+    if (!d.COD || !d.NOMBRE_PRODUCTO) {
+      setAlertBanner('El código (COD) y NOMBRE PRODUCTO son obligatorios.');
+      return;
+    }
+    if (skuEditor.mode === 'create') {
+      if (skus.some((s) => s.COD === d.COD)) {
+        setAlertBanner(`Ya existe un SKU con código ${d.COD}.`);
+        return;
+      }
+      setSkus((prev) => [d, ...prev]);
+      showToast(`SKU ${d.NOMBRE_PRODUCTO} creado.`);
+    } else {
+      setSkus((prev) => prev.map((s) => (s.id === d.id ? d : s)));
+      showToast(`SKU ${d.NOMBRE_PRODUCTO} actualizado.`);
+    }
+    setSkuEditor(null);
+    setAlertBanner(null);
+  };
+
+  const handleDeleteOrArchiveSku = (sku) => {
+    if (isSkuUsed(sku.id)) {
+      setSkus((prev) => prev.map((s) => (s.id === sku.id ? { ...s, ACTIVO: !s.ACTIVO } : s)));
+      showToast(
+        sku.ACTIVO
+          ? `${sku.NOMBRE_PRODUCTO} archivado (tiene historial en OTs/Kardex).`
+          : `${sku.NOMBRE_PRODUCTO} reactivado.`
+      );
+    } else {
+      setSkus((prev) => prev.filter((s) => s.id !== sku.id));
+      showToast(`${sku.NOMBRE_PRODUCTO} eliminado.`);
+    }
+    setSkuDeleteTarget(null);
+  };
+
+  const isListItemUsed = (category, value) => {
+    if (category === 'statuses') return orders.some((o) => o.status === value);
+    if (category === 'crews') return orders.some((o) => o.crew === value);
+    if (category === 'implements') {
+      return orders.some((o) => (o.blocks || []).some((b) => b.implement === value));
+    }
+    if (category === 'forms') {
+      return orders.some((o) => (o.blocks || []).some((b) => b.applicationForm === value));
+    }
+    if (category === 'blocks') {
+      return orders.some((o) => (o.blocks || []).some((b) => b.block === value));
+    }
+    return false;
+  };
+
+  const handleAddListItem = (e) => {
+    e.preventDefault();
+    if (activeListCategory === 'blocks') {
+      const code = newBlockRef.code.trim().toUpperCase();
+      if (!code) return;
+      if (lists.blocks.some((b) => b.code === code)) {
+        setAlertBanner(`El bloque ${code} ya existe en la lista.`);
+        return;
+      }
+      setLists((prev) => ({
+        ...prev,
+        blocks: [
+          ...prev.blocks,
+          {
+            id: `BLK-${Date.now()}`,
+            code,
+            bays: newBlockRef.bays.trim().toUpperCase() || '1 A LA 10',
+            beds: Number(newBlockRef.beds) || 80,
+            defaultLitersPerBed: Number(newBlockRef.defaultLitersPerBed) || 15,
+            defaultTankCap: Number(newBlockRef.defaultTankCap) || 600,
+            active: true
+          }
+        ]
+      }));
+      setNewBlockRef({ code: '', bays: '', beds: 80, defaultLitersPerBed: 15, defaultTankCap: 600 });
+      showToast(`Bloque ${code} agregado.`);
+      return;
+    }
+
+    const clean = newListItemName.trim().toUpperCase();
+    if (!clean) return;
+    if ((lists[activeListCategory] || []).some((i) => i.name === clean)) {
+      setAlertBanner(`"${clean}" ya existe en este catálogo.`);
+      return;
+    }
+    setLists((prev) => ({
+      ...prev,
+      [activeListCategory]: [
+        ...(prev[activeListCategory] || []),
+        { id: `LST-${Date.now()}`, name: clean, active: true, locked: false }
+      ]
+    }));
+    setNewListItemName('');
+    setAlertBanner(null);
+    showToast(`"${clean}" creado en la lista.`);
+  };
+
+  const handleToggleListItem = (category, itemId) => {
+    setLists((prev) => ({
+      ...prev,
+      [category]: prev[category].map((it) =>
+        it.id === itemId && !it.locked ? { ...it, active: !it.active } : it
+      )
+    }));
+  };
+
+  const handleDeleteListItem = (category, item) => {
+    const val = category === 'blocks' ? item.code : item.name;
+    if (item.locked || isListItemUsed(category, val)) {
+      setAlertBanner(`No se puede eliminar "${val}" porque es base o está referenciado en OTs. Puedes desactivarlo.`);
+      return;
+    }
+    setLists((prev) => ({
+      ...prev,
+      [category]: prev[category].filter((it) => it.id !== item.id)
+    }));
+    showToast(`"${val}" eliminado.`);
+  };
+
+  // ==========================================================================
+  // EXPORTAR / IMPORTAR RESPALDO JSON Y REINICIO DEMO
+  // ==========================================================================
+
+  const handleExportBackup = () => {
+    const json = JSON.stringify(
+      {
+        app: 'FitoControl',
+        tenant,
+        exportedAt: new Date().toISOString(),
+        skus,
+        lists,
+        orders,
+        movements
+      },
+      null,
+      2
+    );
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `respaldo-fitocontrol-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('Respaldo JSON descargado.');
+  };
+
+  const handleImportBackup = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result));
+        if (parsed.tenant) setTenant(parsed.tenant);
+        if (Array.isArray(parsed.skus)) setSkus(parsed.skus);
+        if (parsed.lists) setLists(parsed.lists);
+        if (Array.isArray(parsed.orders)) setOrders(parsed.orders);
+        if (Array.isArray(parsed.movements)) setMovements(parsed.movements);
+        showToast('Datos restaurados desde respaldo JSON.');
+      } catch {
+        setAlertBanner('El archivo JSON no tiene un formato válido.');
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
+
+  const handleResetDemo = () => {
+    setTenant({ farmName: DEFAULT_FARM_NAME, agronomist: RESPONSIBLE_AGRONOMIST });
+    setSkus(INITIAL_SKUS);
+    setLists(INITIAL_LISTS);
+    setOrders(INITIAL_ORDERS);
+    setMovements(INITIAL_MOVEMENTS);
+    setDraft(createBlankDraftOrder());
+    setDetailOrderId(null);
+    setConfigModalOpen(false);
+    showToast('Datos iniciales restaurados.');
+  };
+
+  // ==========================================================================
+  // FILTROS Y DERIVADOS DE INTERFAZ
+  // ==========================================================================
+
+  const filteredOrders = useMemo(() => {
+    const q = otSearch.trim().toLowerCase();
+    return orders.filter((o) => {
+      if (otStatusFilter !== 'ALL' && o.status !== otStatusFilter) return false;
+      if (otCrewFilter !== 'ALL' && o.crew !== otCrewFilter) return false;
+      if (otDateFilter && o.applicationDate !== otDateFilter) return false;
+      if (!q) return true;
+      const blocksText = (o.blocks || []).map((b) => b.block).join(' ');
+      return `${o.id} ${o.crew} ${blocksText} ${o.observations || ''}`.toLowerCase().includes(q);
+    });
+  }, [orders, otSearch, otStatusFilter, otCrewFilter, otDateFilter]);
+
+  const filteredSkus = useMemo(() => {
+    const q = skuSearch.trim().toLowerCase();
+    if (!q) return skus;
+    return skus.filter((s) =>
+      `${s.COD} ${s.NOMBRE_PRODUCTO} ${s.INGREDIENTE_ACTIVO} ${s.BLANCO_BIOLOGICO} ${s.REGISTRO_ICA}`
+        .toLowerCase()
+        .includes(q)
+    );
+  }, [skus, skuSearch]);
+
+  const printingOrder = useMemo(
+    () => orders.find((o) => o.id === printingOrderId) || null,
+    [orders, printingOrderId]
+  );
+
+  const statusBadge = (status) => {
+    switch (status) {
+      case 'ATENDIDA':
+        return 'bg-emerald-100 text-[#15803D] border-emerald-300';
+      case 'PENDIENTE':
+        return 'bg-amber-100 text-amber-900 border-amber-300';
+      case 'POSPUESTA':
+        return 'bg-purple-100 text-purple-900 border-purple-300';
+      case 'CANCELADA':
+        return 'bg-rose-100 text-rose-900 border-rose-300';
+      default:
+        return 'bg-slate-100 text-slate-800 border-slate-300';
+    }
+  };
+
+  const NAV_TABS = [
+    { id: 'programming', label: 'Programación', icon: Calendar },
+    { id: 'history', label: 'Histórico OT', icon: ClipboardList },
+    { id: 'inventory', label: 'Inventarios', icon: Package },
+    { id: 'masters', label: 'Maestros', icon: FlaskConical },
+    { id: 'rei', label: 'Control REI', icon: ShieldCheck, badge: activeReiCount }
+  ];
+
+  // ==========================================================================
+  // PANTALLA DE LOGIN: FITOCONTROL
+  // ==========================================================================
+
+  if (!isAuthenticated) {
+    return (
+      <div className="min-h-screen bg-[#F6F7F5] flex flex-col justify-center items-center px-4 py-10">
+        <div className="w-full max-w-md bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+          <div className="bg-[#15803D] px-6 py-7 text-white text-center space-y-2">
+            <div className="w-12 h-12 rounded-2xl bg-white/15 border border-white/25 mx-auto flex items-center justify-center font-extrabold text-lg tracking-tight">
+              FC
+            </div>
+            <div>
+              <h1 className="text-xl font-extrabold tracking-tight">FitoControl</h1>
+              <p className="text-xs text-emerald-100">
+                Sistema de Gestión Fitosanitaria, Órdenes de Trabajo y Bodega
+              </p>
+            </div>
+          </div>
+
+          <form onSubmit={handleLoginSubmit} className="p-6 space-y-4 text-xs">
+            <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-[11px] text-slate-600">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-slate-800">
+                <Building2 className="w-3.5 h-3.5 text-[#15803D]" />
+                {activeFarmName}
+              </span>
+              <span className="text-slate-500">{activeAgronomist}</span>
+            </div>
+
+            {loginError && (
+              <div className="bg-rose-50 border border-rose-200 text-rose-800 rounded-xl px-3.5 py-2.5 flex items-center gap-2 font-medium">
+                <AlertTriangle className="w-4 h-4 shrink-0 text-rose-700" />
+                <span>{loginError}</span>
+              </div>
+            )}
+
+            <div>
+              <label className="block font-bold text-slate-700 mb-1.5">
+                Usuario
+              </label>
+              <div className="relative">
+                <User className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                <input
+                  type="text"
+                  required
+                  autoComplete="username"
+                  placeholder="Ingrese su usuario"
+                  value={loginUser}
+                  onChange={(e) => {
+                    setLoginUser(e.target.value);
+                    if (loginError) setLoginError('');
+                  }}
+                  className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-300 bg-white font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#15803D]/30 focus:border-[#15803D]"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block font-bold text-slate-700 mb-1.5">
+                Contraseña
+              </label>
+              <div className="relative">
+                <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                <input
+                  type={showLoginPass ? 'text' : 'password'}
+                  required
+                  autoComplete="current-password"
+                  placeholder="••••••••••"
+                  value={loginPass}
+                  onChange={(e) => {
+                    setLoginPass(e.target.value);
+                    if (loginError) setLoginError('');
+                  }}
+                  className="w-full pl-9 pr-10 py-2.5 rounded-xl border border-slate-300 bg-white font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#15803D]/30 focus:border-[#15803D]"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowLoginPass((v) => !v)}
+                  className="absolute right-2.5 top-2 p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
+                  title={showLoginPass ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                >
+                  {showLoginPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              className="w-full py-2.5 px-4 rounded-xl bg-[#15803D] text-white font-bold text-xs hover:bg-[#166534] transition shadow-xs cursor-pointer flex items-center justify-center gap-2"
+            >
+              <span>Iniciar Sesión en FitoControl</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </form>
+
+          <div className="px-6 py-3 bg-slate-50 border-t border-slate-200 text-center text-[11px] text-slate-500">
+            FitoControl · Control Técnico Agrícola y Trazabilidad
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ==========================================================================
+  // VISTA EXCLUSIVA DE IMPRESIÓN / PDF HORIZONTAL (@media print)
+  // ==========================================================================
+
+  if (printingOrder) {
+    const printComp = computeOrderMatrix(printingOrder, skuMap);
+    return (
+      <div className="min-h-screen bg-white text-slate-950 p-4 sm:p-8">
+        <style>{`@media print { @page { size: landscape; margin: 8mm; } }`}</style>
+        <div className="max-w-[1300px] mx-auto space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200 print:hidden">
+            <button
+              onClick={() => setPrintingOrderId(null)}
+              className="px-3.5 py-2 rounded-lg border border-slate-300 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
+            >
+              ← Volver a Histórico OT
+            </button>
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-slate-500">
+                FitoControl · Formato Horizontal (Landscape)
+              </span>
+              <button
+                onClick={() => window.print()}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#15803D] text-white text-xs font-bold hover:bg-[#166534] cursor-pointer"
+              >
+                <Printer className="w-4 h-4" /> Imprimir / Guardar PDF
+              </button>
+            </div>
+          </div>
+
+          <FieldMatrixSheet
+            order={printingOrder}
+            computed={printComp}
+            crewLabel={printingOrder.crew}
+            otLabel={printingOrder.id}
+            farmName={activeFarmName}
+            agronomistName={printingOrder.responsible || activeAgronomist}
+            forPrint
+          />
+
+          <OrderRequirementsCard
+            requirements={printComp.requirements}
+            inventoryBySku={inventoryBySku}
+            agronomistName={printingOrder.responsible || activeAgronomist}
+            forPrint
+          />
+        </div>
+      </div>
+    );
+  }
+
+  // ==========================================================================
+  // RENDER PRINCIPAL DE LA PWA
+  // ==========================================================================
+
+  return (
+    <div className="min-h-screen bg-[#F6F7F5] text-slate-900 flex flex-col">
+      <input
+        ref={importFileRef}
+        type="file"
+        accept="application/json"
+        onChange={handleImportBackup}
+        className="hidden"
+      />
+
+      {/* BARRA SUPERIOR */}
+      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 h-15 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-[#15803D] text-white flex items-center justify-center font-extrabold text-xs shadow-xs shrink-0">
+              FC
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-extrabold tracking-tight text-slate-900">
+                  FitoControl
+                </span>
+                <span className="hidden sm:inline-block px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-[10px] font-bold text-[#15803D] truncate max-w-[220px]">
+                  {activeFarmName}
+                </span>
+              </div>
+              <div className="text-[11px] text-slate-500 truncate">
+                Gestión Fitosanitaria, Órdenes de Trabajo y Bodega
+              </div>
+            </div>
+          </div>
+
+          {/* Pestañas en escritorio */}
+          <nav className="hidden lg:flex items-center gap-1">
+            {NAV_TABS.map((t) => {
+              const Icon = t.icon;
+              const active = activeTab === t.id;
+              return (
+                <button
+                  key={t.id}
+                  onClick={() => {
+                    setActiveTab(t.id);
+                    if (t.id !== 'history') setDetailOrderId(null);
+                  }}
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                    active
+                      ? 'bg-[#15803D] text-white shadow-xs'
+                      : 'text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  <span>{t.label}</span>
+                  {t.badge > 0 && (
+                    <span
+                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                        active ? 'bg-white text-[#15803D]' : 'bg-rose-100 text-rose-800'
+                      }`}
+                    >
+                      {t.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Identidad Agrónomo + Estado conexión + Configuración + Salir */}
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-xs">
+              <span className="w-2 h-2 rounded-full bg-[#15803D]" />
+              <span className="font-bold text-slate-800">{activeAgronomist}</span>
+              <span className="text-slate-500">· Agrónomo</span>
+            </div>
+
+            <button
+              onClick={() => setIsOnline((v) => !v)}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium cursor-pointer ${
+                isOnline
+                  ? 'border-emerald-200 bg-emerald-50 text-[#15803D]'
+                  : 'border-amber-300 bg-amber-50 text-amber-900'
+              }`}
+              title="Estado de sincronización"
+            >
+              {isOnline ? <Wifi className="w-3.5 h-3.5" /> : <WifiOff className="w-3.5 h-3.5" />}
+              <span className="hidden sm:inline">{isOnline ? 'En línea' : 'Sin conexión'}</span>
+            </button>
+
+            <button
+              onClick={() => setConfigModalOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+            >
+              <Database className="w-3.5 h-3.5 text-[#15803D]" />
+              <span className="hidden sm:inline">Config / Sync</span>
+            </button>
+
+            <button
+              onClick={handleLogout}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-rose-700 hover:bg-rose-50 cursor-pointer"
+              title="Cerrar sesión"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Salir</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* ALERTA DE VALIDACIÓN */}
+      {alertBanner && (
+        <div className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 pt-3">
+          <div className="bg-rose-50 border border-rose-200 text-rose-900 rounded-xl px-4 py-2.5 text-xs flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2 font-medium">
+              <AlertTriangle className="w-4 h-4 shrink-0 text-rose-700" />
+              <span>{alertBanner}</span>
+            </div>
+            <button onClick={() => setAlertBanner(null)} className="p-1 hover:bg-rose-100 rounded cursor-pointer">
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* CONTENIDO CENTRAL */}
+      <main className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-5 pb-24 lg:pb-10">
+        {/* ================================================================== */}
+        {/* 1. PROGRAMACIÓN DE ASPERSIÓN                                       */}
+        {/* ================================================================== */}
+        {activeTab === 'programming' && (
+          <section className="space-y-5">
+            {/* Barra superior de Programación */}
+            <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div className="space-y-0.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1 className="text-base sm:text-lg font-bold text-slate-900">
+                    Programación Semanal de Aspersión
+                  </h1>
+                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-emerald-50 text-[#15803D] border border-emerald-200">
+                    Consecutivo siguiente: {nextOtCode}
+                  </span>
+                </div>
+                <p className="text-xs text-slate-500">
+                  Responsable técnico: <strong className="text-slate-700">{activeAgronomist} · Agrónomo</strong>
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs">
+                  <button
+                    onClick={() => setProgViewMode('builder')}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md font-semibold cursor-pointer ${
+                      progViewMode === 'builder' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600'
+                    }`}
+                  >
+                    <Layers className="w-3.5 h-3.5" /> Captura
+                  </button>
+                  <button
+                    onClick={() => setProgViewMode('split')}
+                    className={`hidden xl:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md font-semibold cursor-pointer ${
+                      progViewMode === 'split' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600'
+                    }`}
+                  >
+                    <LayoutGrid className="w-3.5 h-3.5" /> Captura + Planilla
+                  </button>
+                  <button
+                    onClick={() => setProgViewMode('matrix')}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md font-semibold cursor-pointer ${
+                      progViewMode === 'matrix' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600'
+                    }`}
+                  >
+                    <Table className="w-3.5 h-3.5" /> Planilla de Aspersión
+                  </button>
+                </div>
+
+                <button
+                  onClick={handleClearProgrammingSheet}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" /> Limpiar hoja
+                </button>
+
+                <button
+                  onClick={handleOpenAssignModal}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#15803D] text-white text-xs font-bold hover:bg-[#166534] shadow-xs cursor-pointer"
+                >
+                  <span>Guardar y Asignar</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+
+            {/* Cabecera general de fechas de la OT */}
+            <div className="bg-white border border-slate-200 rounded-xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
+              <div className="p-2.5 rounded-lg bg-emerald-50/70 border border-[#15803D]/30">
+                <label className="block text-[10px] font-bold uppercase text-[#15803D] mb-1">
+                  Fecha de Programación
+                </label>
+                <input
+                  type="date"
+                  value={draft.planningDate}
+                  onChange={(e) => setDraft({ ...draft, planningDate: e.target.value })}
+                  className="w-full bg-white border border-emerald-300 rounded px-2.5 py-1.5 font-semibold"
+                />
+              </div>
+
+              <div className="p-2.5 rounded-lg bg-purple-50/80 border border-[#6B21A8]/30">
+                <label className="block text-[10px] font-bold uppercase text-[#6B21A8] mb-1">
+                  Fecha de Aplicación
+                </label>
+                <input
+                  type="date"
+                  value={draft.applicationDate}
+                  onChange={(e) => setDraft({ ...draft, applicationDate: e.target.value })}
+                  className="w-full bg-white border border-purple-300 rounded px-2.5 py-1.5 font-semibold"
+                />
+              </div>
+
+              <div className="p-2.5 rounded-lg bg-emerald-50/70 border border-[#15803D]/30">
+                <span className="block text-[10px] font-bold uppercase text-[#15803D]">
+                  Año · Semana · Día
+                </span>
+                <div className="mt-1.5 text-sm font-extrabold text-slate-900">
+                  {draft.applicationDate
+                    ? `${draftComputed.meta.year} · SEM ${draftComputed.meta.week} · ${draftComputed.meta.dayName}`
+                    : '—'}
+                </div>
+              </div>
+
+              <div className="p-2.5 rounded-lg bg-emerald-50/70 border border-[#15803D]/30">
+                <span className="block text-[10px] font-bold uppercase text-[#15803D]">
+                  Volumen Total Orden
+                </span>
+                <div className="mt-1.5 text-sm font-extrabold text-[#15803D] tabular-nums">
+                  {draftComputed.totalWaterAllBlocks.toLocaleString('es-CO')} L ({draftComputed.totalBedsAllBlocks} camas)
+                </div>
+              </div>
+
+              <div className="p-2.5 rounded-lg bg-purple-50/80 border border-[#6B21A8]/30">
+                <label className="block text-[10px] font-bold uppercase text-[#6B21A8] mb-1">
+                  Observaciones de la Orden
+                </label>
+                <input
+                  value={draft.observations}
+                  onChange={(e) => setDraft({ ...draft, observations: e.target.value })}
+                  placeholder="Indicaciones operativas..."
+                  className="w-full bg-white border border-purple-300 rounded px-2.5 py-1.5"
+                />
+              </div>
+            </div>
+
+            {/* Requerimiento consolidado de insumos */}
+            <OrderRequirementsCard
+              requirements={draftComputed.requirements}
+              inventoryBySku={inventoryBySku}
+            />
+
+            {/* Captura de bloques y Planilla de Aspersión */}
+            <div
+              className={
+                progViewMode === 'split'
+                  ? 'grid grid-cols-1 xl:grid-cols-12 gap-5 items-start'
+                  : 'space-y-5'
+              }
+            >
+              {(progViewMode === 'builder' || progViewMode === 'split') && (
+                <div className={progViewMode === 'split' ? 'xl:col-span-5 space-y-4' : 'space-y-4'}>
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-sm font-bold text-slate-900">
+                      Bloques de la Orden ({draft.blocks.length})
+                    </h2>
+                    <button
+                      onClick={() =>
+                        setDraft((prev) => ({
+                          ...prev,
+                          blocks: [...prev.blocks, createBlankDraftBlock(prev.blocks.length + 1)]
+                        }))
+                      }
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#6B21A8] text-white text-xs font-semibold hover:bg-purple-900 cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" /> Agregar Bloque
+                    </button>
+                  </div>
+
+                  {draftComputed.blocks.map((b, bIdx) => {
+                    const reiLock = reiStatusList.find((r) => r.blockCode === b.block && r.locked);
+                    const rawDraftBlock = draft.blocks[bIdx] || b;
+                    return (
+                      <div
+                        key={b.id}
+                        className="bg-white border border-slate-200 rounded-xl p-4 space-y-3 shadow-2xs"
+                      >
+                        <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                          <div className="flex items-center gap-2">
+                            <span className="px-2 py-0.5 rounded bg-purple-100 text-[#6B21A8] font-bold text-xs">
+                              Bloque #{bIdx + 1} {b.block ? `· ${b.block}` : ''}
+                            </span>
+                            <span className="text-xs text-slate-500 font-medium">
+                              {b.totalWater.toLocaleString('es-CO')} L · {b.numTanks} tanque(s)
+                            </span>
+                          </div>
+                          {draft.blocks.length > 1 && (
+                            <button
+                              onClick={() =>
+                                setDraft((prev) => ({
+                                  ...prev,
+                                  blocks: prev.blocks.filter((x) => x.id !== b.id)
+                                }))
+                              }
+                              className="p-1.5 rounded-lg text-rose-700 hover:bg-rose-50 cursor-pointer"
+                              title="Quitar bloque"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          )}
+                        </div>
+
+                        {reiLock && (
+                          <div className="bg-rose-50 border border-rose-200 text-rose-900 rounded-lg px-3 py-2 text-[11px] flex items-center gap-2">
+                            <ShieldCheck className="w-4 h-4 shrink-0 text-rose-700" />
+                            <span>
+                              <strong>Restricción REI activa en Bloque {b.block}:</strong>{' '}
+                              {reiLock.remainingHours}h restantes ({reiLock.restrictiveProduct}).
+                            </span>
+                          </div>
+                        )}
+
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
+                          <div className="p-2 rounded-lg bg-purple-50/70 border border-[#6B21A8]/30">
+                            <label className="block text-[10px] font-bold text-[#6B21A8] mb-1">
+                              BLOQUE
+                            </label>
+                            <div className="flex gap-1">
+                              <select
+                                value={lists.blocks.some((x) => x.code === rawDraftBlock.block) ? rawDraftBlock.block : ''}
+                                onChange={(e) => {
+                                  if (e.target.value) handleSelectReferenceBlock(b.id, e.target.value);
+                                }}
+                                className="w-16 bg-white border border-purple-300 rounded px-1 py-1 text-[11px]"
+                                title="Seleccionar bloque registrado"
+                              >
+                                <option value="">Lista</option>
+                                {lists.blocks
+                                  .filter((x) => x.active)
+                                  .map((x) => (
+                                    <option key={x.id} value={x.code}>
+                                      {x.code}
+                                    </option>
+                                  ))}
+                              </select>
+                              <input
+                                value={rawDraftBlock.block}
+                                placeholder="Ej: 20"
+                                onChange={(e) =>
+                                  updateDraftBlock(b.id, { block: e.target.value.toUpperCase() })
+                                }
+                                className="w-full bg-white border border-purple-300 rounded px-2 py-1 font-bold"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="p-2 rounded-lg bg-purple-50/70 border border-[#6B21A8]/30">
+                            <label className="block text-[10px] font-bold text-[#6B21A8] mb-1">
+                              NAVES
+                            </label>
+                            <input
+                              value={rawDraftBlock.bays}
+                              placeholder="Ej: 1 A LA 10"
+                              onChange={(e) => updateDraftBlock(b.id, { bays: e.target.value })}
+                              className="w-full bg-white border border-purple-300 rounded px-2 py-1"
+                            />
+                          </div>
+
+                          <div className="p-2 rounded-lg bg-purple-50/70 border border-[#6B21A8]/30">
+                            <label className="block text-[10px] font-bold text-[#6B21A8] mb-1">
+                              TOTAL CAMAS
+                            </label>
+                            <input
+                              type="number"
+                              min="1"
+                              placeholder="0"
+                              value={rawDraftBlock.beds}
+                              onChange={(e) =>
+                                updateDraftBlock(b.id, {
+                                  beds: e.target.value === '' ? '' : Number(e.target.value)
+                                })
+                              }
+                              className="w-full bg-white border border-purple-300 rounded px-2 py-1 font-bold tabular-nums"
+                            />
+                          </div>
+
+                          <div className="p-2 rounded-lg bg-purple-50/70 border border-[#6B21A8]/30">
+                            <label className="block text-[10px] font-bold text-[#6B21A8] mb-1">
+                              LITRO / CAMA
+                            </label>
+                            <input
+                              type="number"
+                              step="0.5"
+                              min="0.5"
+                              placeholder="0"
+                              value={rawDraftBlock.litersPerBed}
+                              onChange={(e) =>
+                                updateDraftBlock(b.id, {
+                                  litersPerBed: e.target.value === '' ? '' : Number(e.target.value)
+                                })
+                              }
+                              className="w-full bg-white border border-purple-300 rounded px-2 py-1 font-bold tabular-nums"
+                            />
+                          </div>
+
+                          <div className="p-2 rounded-lg bg-purple-50/70 border border-[#6B21A8]/30">
+                            <label className="block text-[10px] font-bold text-[#6B21A8] mb-1">
+                              CAP. TANQUE (L)
+                            </label>
+                            <input
+                              type="number"
+                              min="50"
+                              step="10"
+                              value={rawDraftBlock.tankCapacity}
+                              onChange={(e) =>
+                                updateDraftBlock(b.id, {
+                                  tankCapacity: e.target.value === '' ? '' : Number(e.target.value)
+                                })
+                              }
+                              className="w-full bg-white border border-purple-300 rounded px-2 py-1 font-semibold tabular-nums"
+                            />
+                          </div>
+
+                          <div className="p-2 rounded-lg bg-emerald-50/70 border border-[#15803D]/30">
+                            <span className="block text-[10px] font-bold text-[#15803D]">
+                              # TANQUES / AGUA
+                            </span>
+                            <div className="mt-1 font-extrabold text-slate-900 tabular-nums">
+                              {b.numTanks} Tanq · {b.totalWater} L
+                            </div>
+                          </div>
+
+                          <div className="col-span-2 sm:col-span-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div className="p-2 rounded-lg bg-purple-50/70 border border-[#6B21A8]/30">
+                              <label className="block text-[10px] font-bold text-[#6B21A8] mb-1">
+                                IMPLEMENTO
+                              </label>
+                              <select
+                                value={rawDraftBlock.implement}
+                                onChange={(e) => updateDraftBlock(b.id, { implement: e.target.value })}
+                                className="w-full bg-white border border-purple-300 rounded px-2 py-1"
+                              >
+                                <option value="">Seleccionar implemento...</option>
+                                {lists.implements
+                                  .filter((i) => i.active || i.name === rawDraftBlock.implement)
+                                  .map((i) => (
+                                    <option key={i.id} value={i.name}>
+                                      {i.name}
+                                    </option>
+                                  ))}
+                              </select>
+                            </div>
+
+                            <div className="p-2 rounded-lg bg-purple-50/70 border border-[#6B21A8]/30">
+                              <label className="block text-[10px] font-bold text-[#6B21A8] mb-1">
+                                FORMA DE APLICACIÓN
+                              </label>
+                              <select
+                                value={rawDraftBlock.applicationForm}
+                                onChange={(e) =>
+                                  updateDraftBlock(b.id, { applicationForm: e.target.value })
+                                }
+                                className="w-full bg-white border border-purple-300 rounded px-2 py-1"
+                              >
+                                <option value="">Seleccionar forma...</option>
+                                {lists.forms
+                                  .filter((f) => f.active || f.name === rawDraftBlock.applicationForm)
+                                  .map((f) => (
+                                    <option key={f.id} value={f.name}>
+                                      {f.name}
+                                    </option>
+                                  ))}
+                              </select>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Mezcla de productos del bloque */}
+                        <div className="pt-2 border-t border-slate-100 space-y-2">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[11px] font-bold text-slate-700">
+                              Mezcla Fitosanitaria ({(rawDraftBlock.items || []).length} fila(s))
+                            </span>
+                            <button
+                              onClick={() => {
+                                updateDraftBlock(b.id, {
+                                  items: [
+                                    ...(rawDraftBlock.items || []),
+                                    { skuId: '', doseOverride: '' }
+                                  ]
+                                });
+                              }}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#15803D] text-[#15803D] text-[11px] font-semibold hover:bg-emerald-50 cursor-pointer"
+                            >
+                              <Plus className="w-3 h-3" /> Agregar Producto
+                            </button>
+                          </div>
+
+                          {(rawDraftBlock.items || []).map((rawItem, idx) => {
+                            const selectedSku = rawItem.skuId ? skuMap[rawItem.skuId] : null;
+                            const doseNum = Number(
+                              rawItem.doseOverride !== '' && rawItem.doseOverride !== undefined
+                                ? rawItem.doseOverride
+                                : selectedSku?.DOSIS_CC_O_GR_X_LITRO || 0
+                            );
+                            const qtyT1 = selectedSku ? round2(b.tank1Water * doseNum) : 0;
+                            const qtyRest = selectedSku ? round2(b.remainingWater * doseNum) : 0;
+                            const totalProd = selectedSku ? round2(b.totalWater * doseNum) : 0;
+
+                            return (
+                              <div
+                                key={`${b.id}-item-${idx}`}
+                                className="rounded-lg border border-slate-200 p-2.5 bg-slate-50/70 space-y-2 text-xs"
+                              >
+                                <div className="grid grid-cols-12 gap-2 items-end">
+                                  <div className="col-span-7">
+                                    <label className="block text-[10px] font-bold text-[#6B21A8] mb-0.5">
+                                      Producto Comercial
+                                    </label>
+                                    <select
+                                      value={rawItem.skuId}
+                                      onChange={(e) => {
+                                        const picked = skuMap[e.target.value];
+                                        const nextItems = [...rawDraftBlock.items];
+                                        nextItems[idx] = {
+                                          skuId: e.target.value,
+                                          doseOverride: picked ? picked.DOSIS_CC_O_GR_X_LITRO : ''
+                                        };
+                                        updateDraftBlock(b.id, { items: nextItems });
+                                      }}
+                                      className="w-full bg-white border border-purple-300 rounded px-2 py-1 font-semibold"
+                                    >
+                                      <option value="">Seleccionar producto...</option>
+                                      {skus
+                                        .filter((s) => s.ACTIVO || s.id === rawItem.skuId)
+                                        .map((s) => (
+                                          <option key={s.id} value={s.id}>
+                                            {s.NOMBRE_PRODUCTO} ({s.COD})
+                                          </option>
+                                        ))}
+                                    </select>
+                                  </div>
+
+                                  <div className="col-span-4">
+                                    <label className="block text-[10px] font-bold text-[#6B21A8] mb-0.5">
+                                      Dosis ({selectedSku?.UM || 'cc/gr'}/L)
+                                    </label>
+                                    <input
+                                      type="number"
+                                      step="0.01"
+                                      placeholder="0.00"
+                                      value={rawItem.doseOverride}
+                                      onChange={(e) => {
+                                        const nextItems = [...rawDraftBlock.items];
+                                        nextItems[idx] = {
+                                          ...nextItems[idx],
+                                          doseOverride:
+                                            e.target.value === '' ? '' : Number(e.target.value)
+                                        };
+                                        updateDraftBlock(b.id, { items: nextItems });
+                                      }}
+                                      className="w-full bg-white border border-purple-300 rounded px-2 py-1 tabular-nums font-bold"
+                                    />
+                                  </div>
+
+                                  <div className="col-span-1 flex justify-end">
+                                    <button
+                                      onClick={() => {
+                                        const remaining = rawDraftBlock.items.filter((_, i) => i !== idx);
+                                        updateDraftBlock(b.id, {
+                                          items:
+                                            remaining.length > 0
+                                              ? remaining
+                                              : [{ skuId: '', doseOverride: '' }]
+                                        });
+                                      }}
+                                      className="p-1.5 text-rose-700 hover:bg-rose-100 rounded cursor-pointer"
+                                      title="Quitar fila"
+                                    >
+                                      <X className="w-3.5 h-3.5" />
+                                    </button>
+                                  </div>
+                                </div>
+
+                                {selectedSku && (
+                                  <div className="grid grid-cols-3 gap-1.5 bg-emerald-50/90 border border-emerald-200 rounded p-2 text-[10px]">
+                                    <div>
+                                      <span className="text-slate-500 block">I.A. / Blanco</span>
+                                      <strong className="text-slate-800 line-clamp-1">
+                                        {selectedSku.BLANCO_BIOLOGICO} · {selectedSku.INGREDIENTE_ACTIVO}
+                                      </strong>
+                                    </div>
+                                    <div>
+                                      <span className="text-slate-500 block">Tanq 1 / Restante</span>
+                                      <strong className="tabular-nums text-slate-900">
+                                        {qtyT1} / {qtyRest} {selectedSku.UM}
+                                      </strong>
+                                    </div>
+                                    <div className="text-right">
+                                      <span className="text-slate-500 block">
+                                        Total ({selectedSku.IRES_REENTRADA}h REI)
+                                      </span>
+                                      <strong className="text-xs font-extrabold text-[#15803D] tabular-nums">
+                                        {totalProd.toLocaleString('es-CO')} {selectedSku.UM}
+                                      </strong>
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {(progViewMode === 'matrix' || progViewMode === 'split') && (
+                <div className={progViewMode === 'split' ? 'xl:col-span-7 space-y-3' : 'space-y-3'}>
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-sm font-bold text-slate-900">
+                      Planilla de Aspersión
+                    </h2>
+                    <span className="text-[11px] font-mono text-slate-500">
+                      {nextOtCode}
+                    </span>
+                  </div>
+                  <FieldMatrixSheet
+                    order={draft}
+                    computed={draftComputed}
+                    crewLabel={draft.crewPreview || 'POR ASIGNAR'}
+                    otLabel={nextOtCode}
+                    farmName={activeFarmName}
+                    agronomistName={activeAgronomist}
+                  />
+                </div>
+              )}
+            </div>
+          </section>
+        )}
+
+        {/* ================================================================== */}
+        {/* 2. HISTÓRICO DE OT E IMPRESIÓN PDF                                 */}
+        {/* ================================================================== */}
+        {activeTab === 'history' && (
+          <section className="space-y-4">
+            {!detailOrderId || !editingOrderDraft ? (
+              <>
+                <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                  <div>
+                    <h1 className="text-lg font-bold text-slate-900">
+                      Histórico de Órdenes de Trabajo
+                    </h1>
+                    <p className="text-xs text-slate-500">
+                      Consulta, edición, cambio de estado e impresión de órdenes de aspersión.
+                    </p>
+                  </div>
+
+                  {/* Buscador y filtros */}
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <div className="relative">
+                      <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
+                      <input
+                        value={otSearch}
+                        onChange={(e) => setOtSearch(e.target.value)}
+                        placeholder="Buscar OT, bloque..."
+                        className="pl-8 pr-3 py-1.5 rounded-lg border border-slate-200 bg-white w-44"
+                      />
+                    </div>
+
+                    <select
+                      value={otCrewFilter}
+                      onChange={(e) => setOtCrewFilter(e.target.value)}
+                      className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white"
+                    >
+                      <option value="ALL">Todas las cuadrillas</option>
+                      {lists.crews.map((c) => (
+                        <option key={c.id} value={c.name}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+
+                    <select
+                      value={otStatusFilter}
+                      onChange={(e) => setOtStatusFilter(e.target.value)}
+                      className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white"
+                    >
+                      <option value="ALL">Todos los estados</option>
+                      {lists.statuses.map((s) => (
+                        <option key={s.id} value={s.name}>
+                          {s.name}
+                        </option>
+                      ))}
+                    </select>
+
+                    <input
+                      type="date"
+                      value={otDateFilter}
+                      onChange={(e) => setOtDateFilter(e.target.value)}
+                      className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white"
+                    />
+                    {otDateFilter && (
+                      <button
+                        onClick={() => setOtDateFilter('')}
+                        className="text-slate-500 underline cursor-pointer"
+                      >
+                        Limpiar fecha
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto">
+                  <table className="w-full text-xs text-left whitespace-nowrap">
+                    <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold">
+                      <tr>
+                        <th className="py-3 px-4">Consecutivo</th>
+                        <th className="py-3 px-4">Fecha Prog.</th>
+                        <th className="py-3 px-4">Fecha Aplicación</th>
+                        <th className="py-3 px-4">Cuadrilla</th>
+                        <th className="py-3 px-4">Programado por</th>
+                        <th className="py-3 px-4">Bloques</th>
+                        <th className="py-3 px-4">Mezcla</th>
+                        <th className="py-3 px-4">Estado</th>
+                        <th className="py-3 px-4 text-right">Acciones</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {filteredOrders.map((o) => {
+                        const comp = computeOrderMatrix(o, skuMap);
+                        const blockNames = comp.blocks.map((b) => b.block).join(', ');
+                        const prodNames = comp.requirements
+                          .map((r) => r.sku?.NOMBRE_PRODUCTO || r.skuId)
+                          .join(', ');
+                        return (
+                          <tr key={o.id} className="hover:bg-slate-50/90">
+                            <td className="py-3 px-4 font-mono font-extrabold text-[#15803D]">
+                              {o.id}
+                            </td>
+                            <td className="py-3 px-4 tabular-nums text-slate-500">
+                              {o.planningDate}
+                            </td>
+                            <td className="py-3 px-4 tabular-nums font-semibold">
+                              {o.applicationDate}{' '}
+                              <span className="text-[10px] text-slate-500">
+                                ({comp.meta.dayName} · S{comp.meta.week})
+                              </span>
+                            </td>
+                            <td className="py-3 px-4 font-semibold">{o.crew}</td>
+                            <td className="py-3 px-4 text-slate-700">
+                              {o.responsible || RESPONSIBLE_AGRONOMIST}
+                            </td>
+                            <td className="py-3 px-4 font-bold text-slate-800">
+                              {blockNames}
+                            </td>
+                            <td className="py-3 px-4 max-w-[220px] truncate" title={prodNames}>
+                              {prodNames}
+                            </td>
+                            <td className="py-3 px-4">
+                              <span
+                                className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${statusBadge(
+                                  o.status
+                                )}`}
+                              >
+                                {o.status}
+                              </span>
+                            </td>
+                            <td className="py-3 px-4 text-right">
+                              <div className="inline-flex items-center gap-1.5">
+                                <button
+                                  onClick={() => openOrderDetail(o)}
+                                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#15803D] text-white font-semibold hover:bg-[#166534] cursor-pointer"
+                                >
+                                  <Eye className="w-3.5 h-3.5" /> Abrir
+                                </button>
+                                <button
+                                  onClick={() => setPrintingOrderId(o.id)}
+                                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-800 font-semibold hover:bg-slate-50 cursor-pointer"
+                                >
+                                  <Printer className="w-3.5 h-3.5" /> PDF
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            ) : (
+              /* VISTA DETALLE / EDICIÓN DE LA OT */
+              (() => {
+                const detailComp = computeOrderMatrix(editingOrderDraft, skuMap);
+                return (
+                  <div className="space-y-4">
+                    <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-3">
+                        <button
+                          onClick={() => {
+                            setDetailOrderId(null);
+                            setEditingOrderDraft(null);
+                          }}
+                          className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
+                        >
+                          ← Volver
+                        </button>
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <h2 className="text-lg font-extrabold font-mono text-slate-900">
+                              {editingOrderDraft.id}
+                            </h2>
+                            <span
+                              className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${statusBadge(
+                                editingOrderDraft.status
+                              )}`}
+                            >
+                              {editingOrderDraft.status}
+                            </span>
+                          </div>
+                          <p className="text-xs text-slate-500">
+                            Programado el <strong>{editingOrderDraft.planningDate}</strong> por{' '}
+                            <strong>{editingOrderDraft.responsible || RESPONSIBLE_AGRONOMIST}</strong>
+                            {editingOrderDraft.executedAt && (
+                              <span className="ml-2 text-[#15803D] font-semibold">
+                                · Cierre: {new Date(editingOrderDraft.executedAt).toLocaleString('es-CO')}
+                              </span>
+                            )}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          onClick={() => handleSaveOrderChanges()}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#15803D] text-white text-xs font-bold hover:bg-[#166534] cursor-pointer"
+                        >
+                          <Check className="w-3.5 h-3.5" /> Guardar Cambios
+                        </button>
+                        <button
+                          onClick={() => {
+                            handleSaveOrderChanges();
+                            setPrintingOrderId(editingOrderDraft.id);
+                          }}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 cursor-pointer"
+                        >
+                          <Printer className="w-3.5 h-3.5" /> Imprimir PDF
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="bg-white border border-slate-200 rounded-xl p-4 grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
+                      <div className="p-2.5 rounded-lg bg-emerald-50/60 border border-emerald-200">
+                        <span className="block text-[10px] font-bold uppercase text-[#15803D] mb-1">
+                          Fecha de Programación
+                        </span>
+                        <div className="font-mono font-bold text-sm text-slate-800">
+                          {editingOrderDraft.planningDate}
+                        </div>
+                      </div>
+
+                      <div className="p-2.5 rounded-lg bg-purple-50/70 border border-purple-200">
+                        <label className="block text-[10px] font-bold uppercase text-[#6B21A8] mb-1">
+                          Fecha de Aplicación
+                        </label>
+                        <input
+                          type="date"
+                          value={editingOrderDraft.applicationDate}
+                          onChange={(e) =>
+                            setEditingOrderDraft({
+                              ...editingOrderDraft,
+                              applicationDate: e.target.value
+                            })
+                          }
+                          className="w-full bg-white border border-purple-300 rounded px-2 py-1 font-semibold"
+                        />
+                      </div>
+
+                      <div className="p-2.5 rounded-lg bg-purple-50/70 border border-purple-200">
+                        <label className="block text-[10px] font-bold uppercase text-[#6B21A8] mb-1">
+                          Cuadrilla Asignada
+                        </label>
+                        <select
+                          value={editingOrderDraft.crew}
+                          onChange={(e) =>
+                            setEditingOrderDraft({ ...editingOrderDraft, crew: e.target.value })
+                          }
+                          className="w-full bg-white border border-purple-300 rounded px-2 py-1 font-semibold"
+                        >
+                          {lists.crews.map((c) => (
+                            <option key={c.id} value={c.name}>
+                              {c.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+                        <label className="block text-[10px] font-bold uppercase text-slate-700 mb-1">
+                          Cambiar Estado Operativo
+                        </label>
+                        <select
+                          value={editingOrderDraft.status}
+                          onChange={(e) => handleSaveOrderChanges(e.target.value)}
+                          className="w-full bg-white border border-slate-300 rounded px-2 py-1 font-bold"
+                        >
+                          {lists.statuses
+                            .filter((s) => s.active || s.name === editingOrderDraft.status)
+                            .map((s) => (
+                              <option key={s.id} value={s.name}>
+                                {s.name}
+                              </option>
+                            ))}
+                        </select>
+                      </div>
+
+                      <div className="md:col-span-4">
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                          Observaciones / Bitácora de Ejecución
+                        </label>
+                        <input
+                          value={editingOrderDraft.observations || ''}
+                          onChange={(e) =>
+                            setEditingOrderDraft({
+                              ...editingOrderDraft,
+                              observations: e.target.value
+                            })
+                          }
+                          placeholder="Notas de clima, presión, sobrantes o motivo de posposición..."
+                          className="w-full rounded-lg border border-slate-200 px-3 py-2"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Cuadrito de requerimientos de esta OT */}
+                    <OrderRequirementsCard
+                      requirements={detailComp.requirements}
+                      inventoryBySku={inventoryBySku}
+                    />
+
+                    {/* Planilla Matricial completa de la OT */}
+                    <FieldMatrixSheet
+                      order={editingOrderDraft}
+                      computed={detailComp}
+                      crewLabel={editingOrderDraft.crew}
+                      otLabel={editingOrderDraft.id}
+                      farmName={activeFarmName}
+                      agronomistName={editingOrderDraft.responsible || activeAgronomist}
+                    />
+                  </div>
+                );
+              })()
+            )}
+          </section>
+        )}
+
+        {/* ================================================================== */}
+        {/* 3. INVENTARIOS (CONTROL DE BODEGA Y KARDEX)                        */}
+        {/* ================================================================== */}
+        {activeTab === 'inventory' && (
+          <section className="space-y-4">
+            <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h1 className="text-lg font-bold text-slate-900">
+                  Control de Bodega y Kardex
+                </h1>
+                <p className="text-xs text-slate-500">
+                  Balance de entradas, salidas comprometidas en órdenes activas, salidas ejecutadas y saldo disponible.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5">
+                  <button
+                    onClick={() => setInvSubTab('summary')}
+                    className={`px-3 py-1.5 rounded-md font-bold cursor-pointer ${
+                      invSubTab === 'summary' ? 'bg-[#15803D] text-white' : 'text-slate-600'
+                    }`}
+                  >
+                    Saldos por SKU
+                  </button>
+                  <button
+                    onClick={() => setInvSubTab('kardex')}
+                    className={`px-3 py-1.5 rounded-md font-bold cursor-pointer ${
+                      invSubTab === 'kardex' ? 'bg-[#15803D] text-white' : 'text-slate-600'
+                    }`}
+                  >
+                    Movimientos Kardex ({movements.length})
+                  </button>
+                </div>
+
+                <button
+                  onClick={() => setEntryModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#15803D] text-white font-bold hover:bg-[#166534] cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Registrar Entrada
+                </button>
+
+                <button
+                  onClick={() => setAdjustModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white text-slate-800 font-semibold hover:bg-slate-50 cursor-pointer"
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5" /> Ajuste (+ / -)
+                </button>
+              </div>
+            </div>
+
+            {invSubTab === 'summary' ? (
+              <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto">
+                <table className="w-full text-xs text-left whitespace-nowrap">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold">
+                    <tr>
+                      <th className="py-3 px-4">Código</th>
+                      <th className="py-3 px-4">Producto Comercial</th>
+                      <th className="py-3 px-4 text-center">UM</th>
+                      <th className="py-3 px-4 text-right">Entradas Acum.</th>
+                      <th className="py-3 px-4 text-right">Salidas Confirmadas</th>
+                      <th className="py-3 px-4 text-right">Ajustes Netos</th>
+                      <th className="py-3 px-4 text-right bg-slate-100/70">Saldo Físico Bodega</th>
+                      <th className="py-3 px-4 text-right text-amber-900">Salidas Pendientes (OT)</th>
+                      <th className="py-3 px-4 text-right bg-emerald-50/70">Saldo Disponible Real</th>
+                      <th className="py-3 px-4 text-center">Estado</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {skus.map((s) => {
+                      const row = inventoryBySku[s.id];
+                      const belowMin = row.availableBalance < (s.STOCK_MINIMO || 0);
+                      return (
+                        <tr key={s.id} className={belowMin ? 'bg-amber-50/40' : 'hover:bg-slate-50'}>
+                          <td className="py-3 px-4 font-mono text-slate-600">{s.COD}</td>
+                          <td className="py-3 px-4 font-bold text-slate-900">{s.NOMBRE_PRODUCTO}</td>
+                          <td className="py-3 px-4 text-center uppercase font-mono">{s.UM}</td>
+                          <td className="py-3 px-4 text-right tabular-nums text-[#15803D] font-semibold">
+                            +{row.entries.toLocaleString('es-CO')}
+                          </td>
+                          <td className="py-3 px-4 text-right tabular-nums text-slate-700">
+                            -{row.confirmedOutputs.toLocaleString('es-CO')}
+                          </td>
+                          <td className="py-3 px-4 text-right tabular-nums text-slate-600">
+                            {row.netAdjustments > 0
+                              ? `+${row.netAdjustments.toLocaleString('es-CO')}`
+                              : row.netAdjustments.toLocaleString('es-CO')}
+                          </td>
+                          <td className="py-3 px-4 text-right tabular-nums font-bold bg-slate-50">
+                            {row.physicalBalance.toLocaleString('es-CO')} {s.UM}
+                          </td>
+                          <td className="py-3 px-4 text-right tabular-nums font-semibold text-amber-800">
+                            -{row.pendingOutputs.toLocaleString('es-CO')} {s.UM}
+                          </td>
+                          <td className="py-3 px-4 text-right tabular-nums font-extrabold text-slate-900 bg-emerald-50/40">
+                            {row.availableBalance.toLocaleString('es-CO')} {s.UM}
+                          </td>
+                          <td className="py-3 px-4 text-center">
+                            {belowMin ? (
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300">
+                                Bajo Mín ({s.STOCK_MINIMO})
+                              </span>
+                            ) : (
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-[#15803D]">
+                                Óptimo
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto">
+                <table className="w-full text-xs text-left whitespace-nowrap">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold">
+                    <tr>
+                      <th className="py-3 px-4">ID Asiento</th>
+                      <th className="py-3 px-4">Fecha</th>
+                      <th className="py-3 px-4">Tipo</th>
+                      <th className="py-3 px-4">Producto</th>
+                      <th className="py-3 px-4 text-right">Cantidad</th>
+                      <th className="py-3 px-4">Referencia</th>
+                      <th className="py-3 px-4">Responsable</th>
+                      <th className="py-3 px-4">Detalle</th>
+                      <th className="py-3 px-4 text-right">Acción</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {movements.map((m) => {
+                      const sku = skuMap[m.skuId];
+                      const canReverse = !m.reversedBy && m.type !== 'CONTRA_ASIENTO';
+                      return (
+                        <tr key={m.id} className={m.reversedBy ? 'bg-slate-50 text-slate-400' : 'hover:bg-slate-50'}>
+                          <td className="py-2.5 px-4 font-mono font-bold">{m.id}</td>
+                          <td className="py-2.5 px-4 tabular-nums">{m.date}</td>
+                          <td className="py-2.5 px-4">
+                            <span
+                              className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                                m.type === 'ENTRADA'
+                                  ? 'bg-emerald-100 text-[#15803D]'
+                                  : m.type === 'SALIDA_OT'
+                                  ? 'bg-blue-100 text-blue-900'
+                                  : m.type === 'CONTRA_ASIENTO'
+                                  ? 'bg-purple-100 text-purple-900'
+                                  : 'bg-amber-100 text-amber-900'
+                              }`}
+                            >
+                              {m.type}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-4 font-semibold text-slate-800">
+                            {sku?.NOMBRE_PRODUCTO || m.skuId}
+                          </td>
+                          <td
+                            className={`py-2.5 px-4 text-right tabular-nums font-bold ${
+                              m.delta >= 0 ? 'text-[#15803D]' : 'text-rose-700'
+                            }`}
+                          >
+                            {m.delta > 0 ? `+${m.delta.toLocaleString('es-CO')}` : m.delta.toLocaleString('es-CO')}{' '}
+                            {sku?.UM}
+                          </td>
+                          <td className="py-2.5 px-4 font-mono">{m.ref}</td>
+                          <td className="py-2.5 px-4 text-slate-700">
+                            {m.responsible || RESPONSIBLE_AGRONOMIST}
+                          </td>
+                          <td className="py-2.5 px-4 max-w-xs truncate" title={m.reason}>
+                            {m.reason}
+                            {m.reversedBy && (
+                              <span className="ml-2 text-rose-700 font-semibold">
+                                [Revertido por {m.reversedBy}]
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-2.5 px-4 text-right">
+                            {canReverse ? (
+                              <button
+                                onClick={() => {
+                                  setReverseTargetMov(m);
+                                  setReverseReason('');
+                                }}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-slate-300 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                              >
+                                <RotateCcw className="w-3 h-3" /> Contra-asiento
+                              </button>
+                            ) : (
+                              <span className="text-[11px] text-slate-400">—</span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* ================================================================== */}
+        {/* 4. MAESTROS: CATÁLOGO TÉCNICO DE SKUS Y LISTAS OPERATIVAS          */}
+        {/* ================================================================== */}
+        {activeTab === 'masters' && (
+          <section className="space-y-4">
+            <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h1 className="text-lg font-bold text-slate-900">
+                  Catálogo Técnico de SKUs y Listas Operativas
+                </h1>
+                <p className="text-xs text-slate-500">
+                  Administración de insumos fitosanitarios, equipos, formas de aplicación, cuadrillas y bloques.
+                </p>
+              </div>
+              <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs">
+                <button
+                  onClick={() => setMastersSubTab('skus')}
+                  className={`px-3.5 py-1.5 rounded-md font-bold cursor-pointer ${
+                    mastersSubTab === 'skus' ? 'bg-[#15803D] text-white' : 'text-slate-600'
+                  }`}
+                >
+                  Catálogo de SKUs ({skus.length})
+                </button>
+                <button
+                  onClick={() => setMastersSubTab('lists')}
+                  className={`px-3.5 py-1.5 rounded-md font-bold cursor-pointer ${
+                    mastersSubTab === 'lists' ? 'bg-[#15803D] text-white' : 'text-slate-600'
+                  }`}
+                >
+                  Listas Operativas
+                </button>
+              </div>
+            </div>
+
+            {mastersSubTab === 'skus' ? (
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="relative w-full sm:w-80">
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+                    <input
+                      value={skuSearch}
+                      onChange={(e) => setSkuSearch(e.target.value)}
+                      placeholder="Buscar por código, producto, ingrediente, blanco..."
+                      className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs"
+                    />
+                  </div>
+                  <button
+                    onClick={() => setSkuEditor({ mode: 'create', data: emptySkuTemplate() })}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#15803D] text-white text-xs font-bold hover:bg-[#166534] cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" /> Crear Nuevo SKU
+                  </button>
+                </div>
+
+                <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto">
+                  <table className="w-full text-xs text-left whitespace-nowrap">
+                    <thead className="bg-emerald-50/70 border-b border-slate-200 text-slate-700 font-bold">
+                      <tr>
+                        <th className="py-2.5 px-3">COD</th>
+                        <th className="py-2.5 px-3">NOMBRE PRODUCTO</th>
+                        <th className="py-2.5 px-3">CULTIVO</th>
+                        <th className="py-2.5 px-3">BLANCO BIOLÓGICO</th>
+                        <th className="py-2.5 px-3">INGREDIENTE ACTIVO</th>
+                        <th className="py-2.5 px-3">TIPO / GRUPO</th>
+                        <th className="py-2.5 px-3 text-right">DOSIS / L</th>
+                        <th className="py-2.5 px-3 text-center">CAT. TOX</th>
+                        <th className="py-2.5 px-3 text-right">IRES (REI)</th>
+                        <th className="py-2.5 px-3">REGISTRO ICA</th>
+                        <th className="py-2.5 px-3 text-right">STOCK MÍN</th>
+                        <th className="py-2.5 px-3">ESTADO</th>
+                        <th className="py-2.5 px-3 text-right">ACCIONES</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {filteredSkus.map((s) => (
+                        <tr key={s.id} className={!s.ACTIVO ? 'bg-slate-50 text-slate-400' : 'hover:bg-slate-50'}>
+                          <td className="py-2.5 px-3 font-mono font-semibold">{s.COD}</td>
+                          <td className="py-2.5 px-3 font-bold text-slate-900">{s.NOMBRE_PRODUCTO}</td>
+                          <td className="py-2.5 px-3">{s.CULTIVO}</td>
+                          <td className="py-2.5 px-3 font-semibold">{s.BLANCO_BIOLOGICO}</td>
+                          <td className="py-2.5 px-3 max-w-[220px] truncate" title={s.INGREDIENTE_ACTIVO}>
+                            {s.INGREDIENTE_ACTIVO}
+                          </td>
+                          <td className="py-2.5 px-3">
+                            {s.TIPO} · <span className="text-slate-500">{s.GRUPO_QUIMICO}</span>
+                          </td>
+                          <td className="py-2.5 px-3 text-right tabular-nums font-bold">
+                            {s.DOSIS_CC_O_GR_X_LITRO} {s.UM}
+                          </td>
+                          <td className="py-2.5 px-3 text-center font-semibold">{s.CATEGORIA}</td>
+                          <td className="py-2.5 px-3 text-right tabular-nums">{s.IRES_REENTRADA} h</td>
+                          <td className="py-2.5 px-3 font-mono">{s.REGISTRO_ICA}</td>
+                          <td className="py-2.5 px-3 text-right tabular-nums">
+                            {s.STOCK_MINIMO} {s.UM}
+                          </td>
+                          <td className="py-2.5 px-3">
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                s.ACTIVO ? 'bg-emerald-50 text-[#15803D]' : 'bg-slate-200 text-slate-600'
+                              }`}
+                            >
+                              {s.ACTIVO ? 'Activo' : 'Archivado'}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-3 text-right">
+                            <div className="inline-flex items-center gap-1">
+                              <button
+                                onClick={() => setSkuEditor({ mode: 'edit', data: { ...s } })}
+                                className="p-1.5 rounded border border-slate-200 hover:bg-slate-100 text-slate-700 cursor-pointer"
+                                title="Editar los 20 campos del SKU"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                onClick={() => setSkuDeleteTarget(s)}
+                                className="p-1.5 rounded border border-slate-200 hover:bg-rose-50 text-rose-700 cursor-pointer"
+                                title="Eliminar o Archivar"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            ) : (
+              /* SUB-PESTAÑA LISTAS EDITABLES */
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                <div className="lg:col-span-3 bg-white border border-slate-200 rounded-xl p-3 space-y-1 text-xs">
+                  {[
+                    { id: 'implements', label: 'IMPLEMENTOS' },
+                    { id: 'forms', label: 'FORMAS DE APLICACIÓN' },
+                    { id: 'crews', label: 'CUADRILLAS' },
+                    { id: 'blocks', label: 'BLOQUES / NAVES REF.' },
+                    { id: 'statuses', label: 'ESTADOS DE OT' }
+                  ].map((cat) => (
+                    <button
+                      key={cat.id}
+                      onClick={() => setActiveListCategory(cat.id)}
+                      className={`w-full text-left px-3 py-2.5 rounded-lg font-bold flex items-center justify-between cursor-pointer ${
+                        activeListCategory === cat.id
+                          ? 'bg-[#15803D] text-white'
+                          : 'text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      <span>{cat.label}</span>
+                      <span className="text-[11px] opacity-80">
+                        {(lists[cat.id] || []).length}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+
+                <div className="lg:col-span-9 bg-white border border-slate-200 rounded-xl p-4 space-y-4 text-xs">
+                  {/* Formulario para CREAR nuevo ítem en la lista seleccionada */}
+                  <form onSubmit={handleAddListItem} className="bg-slate-50 border border-slate-200 rounded-xl p-3.5">
+                    <div className="font-bold text-slate-800 mb-2">
+                      Crear nuevo ítem en {activeListCategory.toUpperCase()}
+                    </div>
+                    {activeListCategory === 'blocks' ? (
+                      <div className="grid grid-cols-2 sm:grid-cols-6 gap-2 items-end">
+                        <div>
+                          <label className="block text-[10px] text-slate-600 mb-1">Bloque</label>
+                          <input
+                            required
+                            placeholder="Ej: 14B"
+                            value={newBlockRef.code}
+                            onChange={(e) => setNewBlockRef({ ...newBlockRef, code: e.target.value })}
+                            className="w-full bg-white border border-slate-300 rounded px-2 py-1.5 font-bold"
+                          />
+                        </div>
+                        <div className="sm:col-span-2">
+                          <label className="block text-[10px] text-slate-600 mb-1">Naves</label>
+                          <input
+                            placeholder="1 A LA 12"
+                            value={newBlockRef.bays}
+                            onChange={(e) => setNewBlockRef({ ...newBlockRef, bays: e.target.value })}
+                            className="w-full bg-white border border-slate-300 rounded px-2 py-1.5"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] text-slate-600 mb-1">Camas</label>
+                          <input
+                            type="number"
+                            value={newBlockRef.beds}
+                            onChange={(e) => setNewBlockRef({ ...newBlockRef, beds: e.target.value })}
+                            className="w-full bg-white border border-slate-300 rounded px-2 py-1.5"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] text-slate-600 mb-1">L/Cama</label>
+                          <input
+                            type="number"
+                            value={newBlockRef.defaultLitersPerBed}
+                            onChange={(e) =>
+                              setNewBlockRef({ ...newBlockRef, defaultLitersPerBed: e.target.value })
+                            }
+                            className="w-full bg-white border border-slate-300 rounded px-2 py-1.5"
+                          />
+                        </div>
+                        <button
+                          type="submit"
+                          className="py-1.5 px-3 rounded-lg bg-[#15803D] text-white font-bold hover:bg-[#166534] cursor-pointer"
+                        >
+                          + Crear
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="flex gap-2">
+                        <input
+                          required
+                          value={newListItemName}
+                          onChange={(e) => setNewListItemName(e.target.value)}
+                          placeholder="Escribe el nombre del nuevo ítem..."
+                          className="flex-1 bg-white border border-slate-300 rounded-lg px-3 py-2 font-medium"
+                        />
+                        <button
+                          type="submit"
+                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#15803D] text-white font-bold hover:bg-[#166534] cursor-pointer"
+                        >
+                          <Plus className="w-3.5 h-3.5" /> Agregar a Lista
+                        </button>
+                      </div>
+                    )}
+                  </form>
+
+                  {/* Tabla de ítems actuales */}
+                  <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
+                    {(lists[activeListCategory] || []).map((item) => {
+                      const label =
+                        activeListCategory === 'blocks'
+                          ? `Bloque ${item.code} · Naves ${item.bays} (${item.beds} camas · ${item.defaultLitersPerBed} L/cama)`
+                          : item.name;
+                      const val = activeListCategory === 'blocks' ? item.code : item.name;
+                      const used = isListItemUsed(activeListCategory, val);
+
+                      return (
+                        <div key={item.id} className="px-4 py-2.5 flex items-center justify-between gap-3">
+                          <div className="flex items-center gap-2">
+                            <span className={`font-bold ${item.active ? 'text-slate-900' : 'line-through text-slate-400'}`}>
+                              {label}
+                            </span>
+                            {item.locked && (
+                              <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-semibold">
+                                Base Sistema
+                              </span>
+                            )}
+                            {used && (
+                              <span className="px-2 py-0.5 rounded bg-emerald-50 text-[#15803D] text-[10px] font-semibold">
+                                En uso por OT
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2">
+                            {!item.locked && (
+                              <button
+                                onClick={() => handleToggleListItem(activeListCategory, item.id)}
+                                className="px-2.5 py-1 rounded border border-slate-200 text-[11px] font-semibold hover:bg-slate-50 cursor-pointer"
+                              >
+                                {item.active ? 'Desactivar' : 'Activar'}
+                              </button>
+                            )}
+                            {!item.locked && !used && (
+                              <button
+                                onClick={() => handleDeleteListItem(activeListCategory, item)}
+                                className="p-1.5 rounded border border-rose-200 text-rose-700 hover:bg-rose-50 cursor-pointer"
+                                title="Eliminar ítem sin uso"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* ================================================================== */}
+        {/* 5. SEMÁFORO REI (REENTRADA A BLOQUES)                              */}
+        {/* ================================================================== */}
+        {activeTab === 'rei' && (
+          <section className="space-y-4">
+            <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h1 className="text-lg font-bold text-slate-900">
+                  Control de Reentrada (REI)
+                </h1>
+                <p className="text-xs text-slate-500">
+                  Estado de habilitación sanitaria por bloque según horas de reentrada de las aplicaciones ejecutadas.
+                </p>
+              </div>
+              <div className="text-xs text-slate-600 flex items-center gap-2">
+                <Clock className="w-4 h-4 text-[#15803D]" />
+                <span>Corte actual: 22/12/2026 20:00</span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+              {reiStatusList.map((r) => (
+                <div
+                  key={r.blockCode}
+                  className={`rounded-xl border p-4 space-y-2.5 bg-white ${
+                    r.locked ? 'border-rose-300 ring-1 ring-rose-200' : 'border-slate-200'
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-base font-extrabold text-slate-900">
+                      Bloque {r.blockCode}
+                    </span>
+                    <span
+                      className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                        r.locked
+                          ? 'bg-rose-100 text-rose-800 border border-rose-300'
+                          : 'bg-emerald-50 text-[#15803D] border border-emerald-200'
+                      }`}
+                    >
+                      {r.locked ? `RESTRINGIDO · ${r.remainingHours}h` : 'HABILITADO'}
+                    </span>
+                  </div>
+
+                  {r.bays && <div className="text-[11px] text-slate-500">Naves: {r.bays}</div>}
+
+                  {r.hasHistory ? (
+                    <div className="text-xs space-y-1 pt-2 border-t border-slate-100">
+                      <div>
+                        <span className="text-slate-500">Última OT:</span>{' '}
+                        <strong className="font-mono">{r.orderId}</strong>
+                      </div>
+                      <div>
+                        <span className="text-slate-500">Producto restrictivo:</span>{' '}
+                        <strong>{r.restrictiveProduct}</strong> ({r.iresHours}h)
+                      </div>
+                      <div>
+                        <span className="text-slate-500">Aplicación:</span>{' '}
+                        <span>{new Date(r.executedAt).toLocaleString('es-CO')}</span>
+                      </div>
+                      <div>
+                        <span className="text-slate-500">Reentrada permitida:</span>{' '}
+                        <strong className={r.locked ? 'text-rose-700' : 'text-[#15803D]'}>
+                          {new Date(r.allowedEntryAt).toLocaleString('es-CO')}
+                        </strong>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="text-xs text-slate-400 pt-2 border-t border-slate-100">
+                      Sin aplicaciones recientes registradas. Ingreso libre.
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+      </main>
+
+      {/* NAVEGACIÓN INFERIOR MÓVIL */}
+      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 h-16 bg-white border-t border-slate-200 grid grid-cols-5">
+        {NAV_TABS.map((t) => {
+          const Icon = t.icon;
+          const active = activeTab === t.id;
+          return (
+            <button
+              key={t.id}
+              onClick={() => {
+                setActiveTab(t.id);
+                if (t.id !== 'history') setDetailOrderId(null);
+              }}
+              className={`relative flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold cursor-pointer ${
+                active ? 'text-[#15803D] font-bold' : 'text-slate-500'
+              }`}
+            >
+              <Icon className="w-4 h-4" />
+              <span className="truncate max-w-[68px]">{t.label}</span>
+              {t.badge > 0 && (
+                <span className="absolute top-1.5 right-3 w-4 h-4 rounded-full bg-rose-600 text-white text-[9px] flex items-center justify-center font-bold">
+                  {t.badge}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* ==================================================================== */}
+      {/* MODAL: GUARDAR Y ASIGNAR ORDEN DE TRABAJO                            */}
+      {/* ==================================================================== */}
+      {assignModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+          <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden shadow-xl">
+            <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-emerald-50/60">
+              <div>
+                <h2 className="text-sm font-extrabold text-slate-900">
+                  Asignación de Orden de Trabajo · {nextOtCode}
+                </h2>
+                <p className="text-[11px] text-slate-600">
+                  Programado por: <strong>{activeAgronomist} · Agrónomo</strong>
+                </p>
+              </div>
+              <button onClick={() => setAssignModalOpen(false)} className="p-1 hover:bg-slate-200/60 rounded cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 overflow-y-auto space-y-4 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="p-3 rounded-xl bg-purple-50 border border-purple-200">
+                  <label className="block text-[11px] font-bold text-[#6B21A8] mb-1">
+                    Cuadrilla Asignada
+                  </label>
+                  <select
+                    value={selectedCrewForOt}
+                    onChange={(e) => setSelectedCrewForOt(e.target.value)}
+                    className="w-full bg-white border border-purple-300 rounded-lg px-3 py-2 font-bold text-slate-900"
+                  >
+                    {lists.crews
+                      .filter((c) => c.active)
+                      .map((c) => (
+                        <option key={c.id} value={c.name}>
+                          {c.name}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-col justify-center">
+                  <span className="text-slate-500 text-[11px]">Confirmar Orden</span>
+                  <div className="text-sm font-bold text-slate-900 mt-0.5">
+                    ¿Desea generar la <span className="font-mono text-[#15803D]">{nextOtCode}</span> y asignarla a{' '}
+                    <span className="text-[#6B21A8]">{selectedCrewForOt}</span>?
+                  </div>
+                </div>
+              </div>
+
+              <OrderRequirementsCard
+                requirements={draftComputed.requirements}
+                inventoryBySku={inventoryBySku}
+                compact
+              />
+            </div>
+
+            <div className="px-5 py-3.5 border-t border-slate-200 bg-slate-50 flex justify-end gap-2 text-xs">
+              <button
+                onClick={() => setAssignModalOpen(false)}
+                className="px-4 py-2 rounded-lg border border-slate-300 bg-white font-semibold cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                onClick={handleConfirmGenerateOt}
+                className="px-5 py-2 rounded-lg bg-[#15803D] text-white font-bold hover:bg-[#166534] cursor-pointer"
+              >
+                Sí, Generar {nextOtCode}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ==================================================================== */}
+      {/* MODAL: REGISTRAR ENTRADA DE BODEGA                                   */}
+      {/* ==================================================================== */}
+      {entryModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+          <form
+            onSubmit={handleRegisterEntry}
+            className="bg-white border border-slate-200 rounded-2xl w-full max-w-md p-5 space-y-3.5 text-xs"
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+              <h2 className="text-sm font-bold text-slate-900">Registrar Entrada de Producto</h2>
+              <button type="button" onClick={() => setEntryModalOpen(false)} className="cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">Producto (SKU)</label>
+              <select
+                value={entryForm.skuId}
+                onChange={(e) => setEntryForm({ ...entryForm, skuId: e.target.value })}
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 bg-white font-semibold"
+              >
+                {skus.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.NOMBRE_PRODUCTO} ({s.COD} · {s.UM})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">
+                  Cantidad ({skuMap[entryForm.skuId]?.UM})
+                </label>
+                <input
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  required
+                  value={entryForm.qty}
+                  onChange={(e) => setEntryForm({ ...entryForm, qty: e.target.value })}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 font-bold tabular-nums"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Fecha Ingreso</label>
+                <input
+                  type="date"
+                  required
+                  value={entryForm.date}
+                  onChange={(e) => setEntryForm({ ...entryForm, date: e.target.value })}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2"
+                />
+              </div>
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">N° Factura / Remisión</label>
+              <input
+                required
+                placeholder="Ej: FAC-9012"
+                value={entryForm.ref}
+                onChange={(e) => setEntryForm({ ...entryForm, ref: e.target.value })}
+                className="w-full rounded-lg border border-slate-300 px-3 py-2"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">Observación</label>
+              <input
+                placeholder="Proveedor / nota de recepción"
+                value={entryForm.note}
+                onChange={(e) => setEntryForm({ ...entryForm, note: e.target.value })}
+                className="w-full rounded-lg border border-slate-300 px-3 py-2"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setEntryModalOpen(false)}
+                className="px-3.5 py-2 rounded-lg border border-slate-300 cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-2 rounded-lg bg-[#15803D] text-white font-bold cursor-pointer"
+              >
+                Confirmar Entrada
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* ==================================================================== */}
+      {/* MODAL: AJUSTE DE INVENTARIO CON MOTIVO OBLIGATORIO                   */}
+      {/* ==================================================================== */}
+      {adjustModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+          <form
+            onSubmit={handleRegisterAdjustment}
+            className="bg-white border border-slate-200 rounded-2xl w-full max-w-md p-5 space-y-3.5 text-xs"
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+              <h2 className="text-sm font-bold text-slate-900">Ajuste de Inventario (+ / -)</h2>
+              <button type="button" onClick={() => setAdjustModalOpen(false)} className="cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">Producto (SKU)</label>
+              <select
+                value={adjustForm.skuId}
+                onChange={(e) => setAdjustForm({ ...adjustForm, skuId: e.target.value })}
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 bg-white font-semibold"
+              >
+                {skus.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.NOMBRE_PRODUCTO} ({s.UM})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">
+                  Diferencia (+ suma / - resta)
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  required
+                  value={adjustForm.delta}
+                  onChange={(e) => setAdjustForm({ ...adjustForm, delta: e.target.value })}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 font-bold tabular-nums"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Fecha</label>
+                <input
+                  type="date"
+                  required
+                  value={adjustForm.date}
+                  onChange={(e) => setAdjustForm({ ...adjustForm, date: e.target.value })}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2"
+                />
+              </div>
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">Motivo Obligatorio</label>
+              <input
+                required
+                placeholder="Ej: Diferencia en conteo físico mensual / derrame"
+                value={adjustForm.reason}
+                onChange={(e) => setAdjustForm({ ...adjustForm, reason: e.target.value })}
+                className="w-full rounded-lg border border-slate-300 px-3 py-2"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setAdjustModalOpen(false)}
+                className="px-3.5 py-2 rounded-lg border border-slate-300 cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-2 rounded-lg bg-slate-900 text-white font-bold cursor-pointer"
+              >
+                Aplicar Ajuste
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* ==================================================================== */}
+      {/* MODAL: CONTRA-ASIENTO EN KARDEX                                      */}
+      {/* ==================================================================== */}
+      {reverseTargetMov && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+          <form
+            onSubmit={handleConfirmContraAsiento}
+            className="bg-white border border-slate-200 rounded-2xl w-full max-w-md p-5 space-y-3.5 text-xs"
+          >
+            <h2 className="text-sm font-bold text-slate-900">
+              Anular Movimiento {reverseTargetMov.id} (Contra-asiento)
+            </h2>
+            <p className="text-slate-600">
+              No se borrará el registro original. Se creará un contra-asiento por{' '}
+              <strong>
+                {-Number(reverseTargetMov.delta)} {skuMap[reverseTargetMov.skuId]?.UM}
+              </strong>{' '}
+              de <strong>{skuMap[reverseTargetMov.skuId]?.NOMBRE_PRODUCTO}</strong>.
+            </p>
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">
+                Motivo obligatorio de anulación
+              </label>
+              <input
+                required
+                value={reverseReason}
+                onChange={(e) => setReverseReason(e.target.value)}
+                placeholder="Ej: Error de digitación en cantidad de factura..."
+                className="w-full rounded-lg border border-slate-300 px-3 py-2"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setReverseTargetMov(null)}
+                className="px-3.5 py-2 rounded-lg border border-slate-300 cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-2 rounded-lg bg-rose-700 text-white font-bold cursor-pointer"
+              >
+                Generar Contra-asiento
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* ==================================================================== */}
+      {/* MODAL: CRUD COMPLETO DE SKU (20 ENCABEZADOS TÉCNICOS/REGULATORIOS)   */}
+      {/* ==================================================================== */}
+      {skuEditor && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+          <form
+            onSubmit={handleSaveSku}
+            className="bg-white border border-slate-200 rounded-2xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden"
+          >
+            <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+              <h2 className="text-sm font-extrabold text-slate-900">
+                {skuEditor.mode === 'create'
+                  ? 'Crear Nuevo SKU Fitosanitario (20 Atributos)'
+                  : `Editar SKU · ${skuEditor.data.COD}`}
+              </h2>
+              <button type="button" onClick={() => setSkuEditor(null)} className="cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 overflow-y-auto grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+              {[
+                ['CULTIVO', '1. CULTIVO'],
+                ['COD', '2. COD (Código Único)'],
+                ['NOMBRE_PRODUCTO', '3. NOMBRE PRODUCTO'],
+                ['BLANCO_BIOLOGICO', '4. BLANCO BIOLÓGICO'],
+                ['INGREDIENTE_ACTIVO', '5. INGREDIENTE ACTIVO'],
+                ['GRUPO_QUIMICO', '6. GRUPO QUÍMICO'],
+                ['MOVIMIENTO_EN_PLANTA', '7. MOVIMIENTO EN PLANTA'],
+                ['VIA_DE_INGRESO', '8. VÍA DE INGRESO'],
+                ['MECANISMO_ACCION', '9. MECANISMO ACCIÓN'],
+                ['MODO_DE_ACCION', '10. MODO DE ACCIÓN'],
+                ['TIPO', '11. TIPO'],
+                ['CATEGORIA', '14. CATEGORÍA TOXICOLÓGICA'],
+                ['PRESENTACION', '16. PRESENTACIÓN'],
+                ['CASA_COMERCIAL', '17. CASA COMERCIAL'],
+                ['REGISTRO_ICA', '18. REGISTRO ICA']
+              ].map(([key, label]) => (
+                <div key={key} className={key === 'INGREDIENTE_ACTIVO' ? 'sm:col-span-2' : ''}>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                    {label}
+                  </label>
+                  <input
+                    value={skuEditor.data[key] ?? ''}
+                    onChange={(e) =>
+                      setSkuEditor({
+                        ...skuEditor,
+                        data: { ...skuEditor.data, [key]: e.target.value }
+                      })
+                    }
+                    className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5"
+                  />
+                </div>
+              ))}
+
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                  12. DOSIS CC O GR X LITRO
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  value={skuEditor.data.DOSIS_CC_O_GR_X_LITRO}
+                  onChange={(e) =>
+                    setSkuEditor({
+                      ...skuEditor,
+                      data: { ...skuEditor.data, DOSIS_CC_O_GR_X_LITRO: e.target.value }
+                    })
+                  }
+                  className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 font-bold tabular-nums"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                  13. COSTO DOSIS ($)
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  value={skuEditor.data.COSTO_DOSIS}
+                  onChange={(e) =>
+                    setSkuEditor({
+                      ...skuEditor,
+                      data: { ...skuEditor.data, COSTO_DOSIS: e.target.value }
+                    })
+                  }
+                  className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 tabular-nums"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                  15. IRES (REENTRADA HORAS)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  value={skuEditor.data.IRES_REENTRADA}
+                  onChange={(e) =>
+                    setSkuEditor({
+                      ...skuEditor,
+                      data: { ...skuEditor.data, IRES_REENTRADA: e.target.value }
+                    })
+                  }
+                  className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 font-bold tabular-nums"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                  19. UM (cc o gr)
+                </label>
+                <select
+                  value={skuEditor.data.UM}
+                  onChange={(e) =>
+                    setSkuEditor({ ...skuEditor, data: { ...skuEditor.data, UM: e.target.value } })
+                  }
+                  className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 bg-white font-bold"
+                >
+                  <option value="cc">cc</option>
+                  <option value="gr">gr</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                  20. STOCK MÍNIMO BODEGA
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  value={skuEditor.data.STOCK_MINIMO}
+                  onChange={(e) =>
+                    setSkuEditor({
+                      ...skuEditor,
+                      data: { ...skuEditor.data, STOCK_MINIMO: e.target.value }
+                    })
+                  }
+                  className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 tabular-nums"
+                />
+              </div>
+            </div>
+
+            <div className="px-5 py-3.5 border-t border-slate-200 bg-slate-50 flex justify-end gap-2 text-xs">
+              <button
+                type="button"
+                onClick={() => setSkuEditor(null)}
+                className="px-4 py-2 rounded-lg border border-slate-300 bg-white cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                className="px-5 py-2 rounded-lg bg-[#15803D] text-white font-bold cursor-pointer"
+              >
+                Guardar Ficha SKU
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* CONFIRMACIÓN ELIMINAR / ARCHIVAR SKU */}
+      {skuDeleteTarget && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+          <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-md p-5 space-y-3.5 text-xs">
+            <h2 className="text-sm font-bold text-slate-900">
+              {isSkuUsed(skuDeleteTarget.id)
+                ? skuDeleteTarget.ACTIVO
+                  ? 'Archivar SKU con Historial'
+                  : 'Reactivar SKU'
+                : 'Eliminar SKU'}
+            </h2>
+            <p className="text-slate-600">
+              {isSkuUsed(skuDeleteTarget.id)
+                ? `El producto "${skuDeleteTarget.NOMBRE_PRODUCTO}" ya está referenciado en Órdenes de Trabajo o movimientos Kardex. Para proteger la trazabilidad no se borra, solo cambia su estado activo/archivado.`
+                : `¿Confirmas eliminar permanentemente "${skuDeleteTarget.NOMBRE_PRODUCTO}"?`}
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                onClick={() => setSkuDeleteTarget(null)}
+                className="px-3.5 py-2 rounded-lg border border-slate-300 cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                onClick={() => handleDeleteOrArchiveSku(skuDeleteTarget)}
+                className="px-4 py-2 rounded-lg bg-rose-700 text-white font-bold cursor-pointer"
+              >
+                Confirmar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ==================================================================== */}
+      {/* MODAL: CONFIGURACIÓN SUPABASE, ESQUEMA SQL Y RESPALDO JSON           */}
+      {/* ==================================================================== */}
+      {configModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+          <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden text-xs">
+            <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+              <h2 className="text-sm font-extrabold text-slate-900">
+                Configuración de FitoControl, Respaldo y Supabase
+              </h2>
+              <button onClick={() => setConfigModalOpen(false)} className="cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 overflow-y-auto space-y-5">
+              {/* Parámetros de Finca / Cliente */}
+              <div className="p-4 rounded-xl bg-emerald-50/50 border border-emerald-200 space-y-2.5">
+                <div className="font-bold text-slate-900">
+                  1. Datos de la Finca y Responsable Técnico
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block text-slate-600 mb-1 font-semibold">Nombre de la Finca / Empresa</label>
+                    <input
+                      value={tenant.farmName}
+                      onChange={(e) => setTenant({ ...tenant, farmName: e.target.value.toUpperCase() })}
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-slate-600 mb-1 font-semibold">Agrónomo Responsable</label>
+                    <input
+                      value={tenant.agronomist}
+                      onChange={(e) => setTenant({ ...tenant, agronomist: e.target.value })}
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-bold"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+                <div className="font-bold text-slate-900">2. Respaldo y Restauración JSON</div>
+                <p className="text-slate-600">
+                  Descarga una copia completa de catálogos, órdenes de trabajo y movimientos de bodega o restaura un archivo previo.
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    onClick={handleExportBackup}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#15803D] text-white font-bold cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" /> Exportar JSON
+                  </button>
+                  <button
+                    onClick={() => importFileRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-300 bg-white font-semibold cursor-pointer"
+                  >
+                    <Upload className="w-3.5 h-3.5" /> Importar JSON
+                  </button>
+                  <button
+                    onClick={handleResetDemo}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-rose-200 text-rose-700 bg-white font-semibold cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" /> Restaurar Datos Base
+                  </button>
+                </div>
+              </div>
+
+              {/* Variables Supabase */}
+              <div className="space-y-2.5">
+                <div className="font-bold text-slate-900">
+                  3. Parámetros de Proyecto Supabase (Variables para Vercel)
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block text-slate-600 mb-1">NEXT_PUBLIC_SUPABASE_URL</label>
+                    <input
+                      value={supabaseCfg.url}
+                      onChange={(e) => setSupabaseCfg({ ...supabaseCfg, url: e.target.value })}
+                      className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-slate-600 mb-1">NEXT_PUBLIC_SUPABASE_ANON_KEY</label>
+                    <input
+                      type="password"
+                      placeholder="eyJhbGciOiJIUzI1NiIsInR5..."
+                      value={supabaseCfg.anonKey}
+                      onChange={(e) => setSupabaseCfg({ ...supabaseCfg, anonKey: e.target.value })}
+                      className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Script SQL */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-slate-900">
+                    4. Script SQL Listo para SQL Editor de Supabase
+                  </span>
+                  <button
+                    onClick={() => {
+                      navigator.clipboard?.writeText(SUPABASE_SQL_SCHEMA);
+                      showToast('Script SQL copiado al portapapeles.');
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-slate-300 text-[11px] font-semibold hover:bg-slate-50 cursor-pointer"
+                  >
+                    <Copy className="w-3 h-3" /> Copiar SQL
+                  </button>
+                </div>
+                <pre className="bg-slate-900 text-emerald-300 p-3 rounded-xl overflow-x-auto text-[11px] font-mono max-h-48">
+                  {SUPABASE_SQL_SCHEMA}
+                </pre>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TOAST DE CONFIRMACIÓN */}
+      {toast && (
+        <div className="fixed bottom-20 lg:bottom-6 right-5 z-50 bg-slate-900 text-white text-xs px-4 py-3 rounded-xl shadow-lg flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+          <span className="font-medium">{toast}</span>
+        </div>
+      )}
+    </div>
+  );
+}
