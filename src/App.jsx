@@ -38,6 +38,66 @@ import {
 } from 'lucide-react';
 
 // ============================================================================
+// CONECTOR INTEGRADO SUPABASE (COMPATIBLE CON VITE, VERCEL Y PREVIEW)
+// ============================================================================
+
+function resolveSupabaseConfig(overrideCfg = {}) {
+  let env = {};
+  try {
+    env = (import.meta && import.meta.env) || {};
+  } catch {
+    env = {};
+  }
+
+  const envUrl = typeof env.VITE_SUPABASE_URL === 'string' ? env.VITE_SUPABASE_URL.trim() : '';
+  const envKey = typeof env.VITE_SUPABASE_ANON_KEY === 'string' ? env.VITE_SUPABASE_ANON_KEY.trim() : '';
+
+  const url = (envUrl || overrideCfg?.url?.trim() || '').replace(/\/+$/, '');
+  const anonKey = envKey || overrideCfg?.anonKey?.trim() || '';
+
+  const isConfigured =
+    Boolean(url) &&
+    Boolean(anonKey) &&
+    !url.includes('fitocontrol-cloud.supabase.co') &&
+    !url.includes('TU_PROJECT_REF');
+
+  return {
+    url,
+    anonKey,
+    source: envUrl && envKey ? 'env' : overrideCfg?.url && overrideCfg?.anonKey ? 'manual' : 'none',
+    isConfigured
+  };
+}
+
+async function supabaseRest(config, path, options = {}) {
+  const { url, anonKey } = config;
+  const response = await fetch(`${url}/rest/v1/${path}`, {
+    method: options.method || 'GET',
+    headers: {
+      apikey: anonKey,
+      Authorization: `Bearer ${anonKey}`,
+      'Content-Type': 'application/json',
+      ...(options.headers || {})
+    },
+    body: options.body ? JSON.stringify(options.body) : undefined
+  });
+
+  if (!response.ok) {
+    let detail = response.statusText;
+    try {
+      const errJson = await response.json();
+      detail = errJson?.message || errJson?.error || errJson?.hint || detail;
+    } catch {
+      // Ignorar si no viene JSON
+    }
+    throw new Error(detail || `Error HTTP ${response.status}`);
+  }
+
+  const text = await response.text();
+  return text ? JSON.parse(text) : null;
+}
+
+// ============================================================================
 // CONSTANTES BASE, CATÁLOGOS INICIALES Y DATOS SEMILLA DE ROSAS
 // ============================================================================
 
@@ -1101,13 +1161,15 @@ export default function App() {
   const [orders, setOrders] = useState(savedState?.orders || INITIAL_ORDERS);
   const [movements, setMovements] = useState(savedState?.movements || INITIAL_MOVEMENTS);
   const [draft, setDraft] = useState(savedState?.draft || createBlankDraftOrder());
-  const [supabaseCfg, setSupabaseCfg] = useState(
-    savedState?.supabaseCfg || {
-      url: 'https://fitocontrol-cloud.supabase.co',
-      anonKey: '',
-      connected: false
-    }
-  );
+  const [supabaseCfg, setSupabaseCfg] = useState(() => {
+    const resolved = resolveSupabaseConfig(savedState?.supabaseCfg);
+    return {
+      url: resolved.url || savedState?.supabaseCfg?.url || '',
+      anonKey: resolved.anonKey || savedState?.supabaseCfg?.anonKey || '',
+      connected: Boolean(savedState?.supabaseCfg?.connected)
+    };
+  });
+  const [syncStatus, setSyncStatus] = useState({ state: 'idle', message: '' });
 
   // Sub-estados Módulo 1: Programación
   const [progViewMode, setProgViewMode] = useState('split');
@@ -1863,6 +1925,79 @@ export default function App() {
     setDetailOrderId(null);
     setConfigModalOpen(false);
     showToast('Datos iniciales restaurados.');
+  };
+
+  const handleTestAndSyncSupabase = async () => {
+    const resolved = resolveSupabaseConfig(supabaseCfg);
+    if (!resolved.isConfigured) {
+      setSyncStatus({
+        state: 'error',
+        message: 'Ingresa VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY o configúralas en .env / Vercel.'
+      });
+      return;
+    }
+
+    setSyncStatus({ state: 'loading', message: 'Verificando conexión con Supabase...' });
+    try {
+      const farmRows = await supabaseRest(
+        resolved,
+        'config_finca?id=eq.1&select=id,nombre_finca,agronomo_responsable'
+      );
+      const farmRow = Array.isArray(farmRows) ? farmRows[0] : null;
+
+      if (farmRow?.nombre_finca) {
+        setTenant({
+          farmName: farmRow.nombre_finca,
+          agronomist: farmRow.agronomo_responsable || activeAgronomist
+        });
+      }
+
+      const skuPayload = skus.map((s) => ({
+        id: s.id,
+        cultivo: s.CULTIVO || 'ROSA',
+        cod: s.COD,
+        blanco_biologico: s.BLANCO_BIOLOGICO || '',
+        ingrediente_activo: s.INGREDIENTE_ACTIVO || '',
+        nombre_producto: s.NOMBRE_PRODUCTO,
+        grupo_quimico: s.GRUPO_QUIMICO || '',
+        movimiento_en_planta: s.MOVIMIENTO_EN_PLANTA || '',
+        via_de_ingreso: s.VIA_DE_INGRESO || '',
+        mecanismo_accion: s.MECANISMO_ACCION || '',
+        modo_de_accion: s.MODO_DE_ACCION || '',
+        tipo: s.TIPO || '',
+        dosis_por_litro: Number(s.DOSIS_CC_O_GR_X_LITRO) || 0,
+        costo_dosis: Number(s.COSTO_DOSIS) || 0,
+        categoria: s.CATEGORIA || 'NA',
+        ires_reentrada_horas: Number(s.IRES_REENTRADA) || 0,
+        presentacion: s.PRESENTACION || '',
+        casa_comercial: s.CASA_COMERCIAL || '',
+        registro_ica: s.REGISTRO_ICA || '',
+        um: s.UM === 'gr' ? 'gr' : 'cc',
+        stock_minimo: Number(s.STOCK_MINIMO) || 0,
+        activo: Boolean(s.ACTIVO)
+      }));
+
+      await supabaseRest(resolved, 'skus?on_conflict=id', {
+        method: 'POST',
+        headers: {
+          Prefer: 'resolution=merge-duplicates,return=minimal'
+        },
+        body: skuPayload
+      });
+
+      setSupabaseCfg((prev) => ({ ...prev, connected: true }));
+      setSyncStatus({
+        state: 'ok',
+        message: `Conectado y sincronizado (${skuPayload.length} SKUs en Supabase).`
+      });
+      showToast('Sincronizado con Supabase.');
+    } catch (err) {
+      setSupabaseCfg((prev) => ({ ...prev, connected: false }));
+      setSyncStatus({
+        state: 'error',
+        message: err?.message || 'Error al conectar con Supabase.'
+      });
+    }
   };
 
   // ==========================================================================
@@ -4203,23 +4338,48 @@ export default function App() {
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
-                    <label className="block text-slate-600 mb-1">NEXT_PUBLIC_SUPABASE_URL</label>
+                    <label className="block text-slate-600 mb-1">VITE_SUPABASE_URL</label>
                     <input
                       value={supabaseCfg.url}
+                      placeholder="https://tu-proyecto.supabase.co"
                       onChange={(e) => setSupabaseCfg({ ...supabaseCfg, url: e.target.value })}
                       className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono"
                     />
                   </div>
                   <div>
-                    <label className="block text-slate-600 mb-1">NEXT_PUBLIC_SUPABASE_ANON_KEY</label>
+                    <label className="block text-slate-600 mb-1">VITE_SUPABASE_ANON_KEY</label>
                     <input
                       type="password"
-                      placeholder="eyJhbGciOiJIUzI1NiIsInR5..."
+                      placeholder="sb_publishable_... o eyJ..."
                       value={supabaseCfg.anonKey}
                       onChange={(e) => setSupabaseCfg({ ...supabaseCfg, anonKey: e.target.value })}
                       className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono"
                     />
                   </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={handleTestAndSyncSupabase}
+                    disabled={syncStatus.state === 'loading'}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-900 text-white font-bold hover:bg-slate-800 disabled:opacity-60 cursor-pointer"
+                  >
+                    <Database className="w-3.5 h-3.5 text-emerald-400" />
+                    {syncStatus.state === 'loading' ? 'Probando...' : 'Probar y Sincronizar SKUs'}
+                  </button>
+                  {syncStatus.message && (
+                    <span
+                      className={`text-[11px] font-semibold ${
+                        syncStatus.state === 'ok'
+                          ? 'text-[#15803D]'
+                          : syncStatus.state === 'error'
+                          ? 'text-rose-700'
+                          : 'text-slate-600'
+                      }`}
+                    >
+                      {syncStatus.message}
+                    </span>
+                  )}
                 </div>
               </div>
 
