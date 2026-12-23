@@ -1760,8 +1760,20 @@ export default function App() {
   const [nowTick, setNowTick] = useState(() => Date.now());
 
   useEffect(() => {
-    const id = setInterval(() => setNowTick(Date.now()), 30000);
-    return () => clearInterval(id);
+    const syncToNextMinute = () => setNowTick(Date.now());
+    const now = new Date();
+    const msUntilNextMinute = (60 - now.getSeconds()) * 1000 - now.getMilliseconds();
+    let intervalId = null;
+
+    const timeoutId = setTimeout(() => {
+      syncToNextMinute();
+      intervalId = setInterval(syncToNextMinute, 60000);
+    }, Math.max(0, msUntilNextMinute));
+
+    return () => {
+      clearTimeout(timeoutId);
+      if (intervalId) clearInterval(intervalId);
+    };
   }, []);
 
   const reiStatusList = useMemo(() => {
