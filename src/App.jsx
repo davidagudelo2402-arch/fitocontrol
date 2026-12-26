@@ -5,6 +5,7 @@ import {
   ClipboardList,
   Package,
   ShieldCheck,
+  BarChart3,
   Plus,
   Pencil,
   Trash2,
@@ -21,7 +22,6 @@ import {
   ArrowRight,
   Layers,
   RotateCcw,
-  FileText,
   SlidersHorizontal,
   Copy,
   Eye,
@@ -29,7 +29,6 @@ import {
   Table,
   Clock,
   CheckCircle2,
-  Info,
   Lock,
   LogOut,
   EyeOff,
@@ -293,12 +292,11 @@ function mapDbToMovement(r) {
 // CONSTANTES BASE, CATÁLOGOS INICIALES Y DATOS SEMILLA DE ROSAS
 // ============================================================================
 
-const STORAGE_KEY = 'fitocontrol_pwa_v5_prod';
+const STORAGE_KEY = 'fitocontrol_pwa_v6_prod';
 const AUTH_SESSION_KEY = 'fitocontrol_auth_session_v1';
 const VALID_USERNAME = 'JDAZA';
 const VALID_PASSWORD = 'JDAZA2027*';
 const DEFAULT_FARM_NAME = 'FINCA WAYUU EL FUTURO';
-const DEFAULT_NOW_ISO = '2026-12-22T20:00:00-05:00';
 const TODAY_ISO_DATE = '2026-12-22';
 const RESPONSIBLE_AGRONOMIST = 'Jhon Daza';
 
@@ -571,6 +569,8 @@ const INITIAL_ORDERS = [
     responsible: RESPONSIBLE_AGRONOMIST,
     observations: 'Aplicación matutina en bloques 4B y 6 según programa semanal.',
     executedAt: '2026-12-22T09:00:00-05:00',
+    executionPercent: 100,
+    tanksExecutedByBlock: {},
     blocks: [
       {
         id: 'B-101',
@@ -615,6 +615,8 @@ const INITIAL_ORDERS = [
     responsible: RESPONSIBLE_AGRONOMIST,
     observations: 'Foco de ácaros controlado sin novedad.',
     executedAt: '2026-12-22T14:30:00-05:00',
+    executionPercent: 100,
+    tanksExecutedByBlock: {},
     blocks: [
       {
         id: 'B-201',
@@ -641,6 +643,8 @@ const INITIAL_ORDERS = [
     responsible: RESPONSIBLE_AGRONOMIST,
     observations: 'Verificar presión en boquillas enfrentadas.',
     executedAt: null,
+    executionPercent: 100,
+    tanksExecutedByBlock: {},
     blocks: [
       {
         id: 'B-301',
@@ -668,6 +672,8 @@ const INITIAL_ORDERS = [
     responsible: RESPONSIBLE_AGRONOMIST,
     observations: 'Pospuesta del martes al jueves por cosecha pico.',
     executedAt: null,
+    executionPercent: 100,
+    tanksExecutedByBlock: {},
     blocks: [
       {
         id: 'B-401',
@@ -698,12 +704,12 @@ const INITIAL_MOVEMENTS = [
   { id: 'MOV-0007', type: 'ENTRADA', skuId: 'SKU-MIS', delta: 12000, date: '2026-12-16', ref: 'FAC-8830', reason: 'Ingreso Misil K', responsible: RESPONSIBLE_AGRONOMIST, orderId: null, reversalOf: null, reversedBy: null },
   { id: 'MOV-0008', type: 'ENTRADA', skuId: 'SKU-DIP', delta: 5000, date: '2026-12-17', ref: 'FAC-8835', reason: 'Ingreso Dipel WG', responsible: RESPONSIBLE_AGRONOMIST, orderId: null, reversalOf: null, reversedBy: null },
   { id: 'MOV-0009', type: 'ENTRADA', skuId: 'SKU-NEM', delta: 6000, date: '2026-12-17', ref: 'FAC-8840', reason: 'Ingreso Nemaguard', responsible: RESPONSIBLE_AGRONOMIST, orderId: null, reversalOf: null, reversedBy: null },
-  { id: 'MOV-0010', type: 'SALIDA_OT', skuId: 'SKU-MFR', delta: -1200, date: '2026-12-22', ref: 'OT-0001', reason: 'Salida confirmada OT-0001', responsible: RESPONSIBLE_AGRONOMIST, orderId: 'OT-0001', reversalOf: null, reversedBy: null },
-  { id: 'MOV-0011', type: 'SALIDA_OT', skuId: 'SKU-SER', delta: -2400, date: '2026-12-22', ref: 'OT-0001', reason: 'Salida confirmada OT-0001', responsible: RESPONSIBLE_AGRONOMIST, orderId: 'OT-0001', reversalOf: null, reversedBy: null },
-  { id: 'MOV-0012', type: 'SALIDA_OT', skuId: 'SKU-BRI', delta: -2400, date: '2026-12-22', ref: 'OT-0001', reason: 'Salida confirmada OT-0001', responsible: RESPONSIBLE_AGRONOMIST, orderId: 'OT-0001', reversalOf: null, reversedBy: null },
-  { id: 'MOV-0013', type: 'SALIDA_OT', skuId: 'SKU-CAP', delta: -720, date: '2026-12-22', ref: 'OT-0001', reason: 'Salida confirmada OT-0001', responsible: RESPONSIBLE_AGRONOMIST, orderId: 'OT-0001', reversalOf: null, reversedBy: null },
-  { id: 'MOV-0014', type: 'SALIDA_OT', skuId: 'SKU-MFR', delta: -600, date: '2026-12-22', ref: 'OT-0002', reason: 'Salida confirmada OT-0002', responsible: RESPONSIBLE_AGRONOMIST, orderId: 'OT-0002', reversalOf: null, reversedBy: null },
-  { id: 'MOV-0015', type: 'SALIDA_OT', skuId: 'SKU-OBE', delta: -360, date: '2026-12-22', ref: 'OT-0002', reason: 'Salida confirmada OT-0002', responsible: RESPONSIBLE_AGRONOMIST, orderId: 'OT-0002', reversalOf: null, reversedBy: null },
+  { id: 'MOV-0010', type: 'SALIDA_OT', skuId: 'SKU-MFR', delta: -1200, date: '2026-12-22', ref: 'OT-0001', reason: 'Salida confirmada OT-0001 (100%)', responsible: RESPONSIBLE_AGRONOMIST, orderId: 'OT-0001', reversalOf: null, reversedBy: null },
+  { id: 'MOV-0011', type: 'SALIDA_OT', skuId: 'SKU-SER', delta: -2400, date: '2026-12-22', ref: 'OT-0001', reason: 'Salida confirmada OT-0001 (100%)', responsible: RESPONSIBLE_AGRONOMIST, orderId: 'OT-0001', reversalOf: null, reversedBy: null },
+  { id: 'MOV-0012', type: 'SALIDA_OT', skuId: 'SKU-BRI', delta: -2400, date: '2026-12-22', ref: 'OT-0001', reason: 'Salida confirmada OT-0001 (100%)', responsible: RESPONSIBLE_AGRONOMIST, orderId: 'OT-0001', reversalOf: null, reversedBy: null },
+  { id: 'MOV-0013', type: 'SALIDA_OT', skuId: 'SKU-CAP', delta: -720, date: '2026-12-22', ref: 'OT-0001', reason: 'Salida confirmada OT-0001 (100%)', responsible: RESPONSIBLE_AGRONOMIST, orderId: 'OT-0001', reversalOf: null, reversedBy: null },
+  { id: 'MOV-0014', type: 'SALIDA_OT', skuId: 'SKU-MFR', delta: -600, date: '2026-12-22', ref: 'OT-0002', reason: 'Salida confirmada OT-0002 (100%)', responsible: RESPONSIBLE_AGRONOMIST, orderId: 'OT-0002', reversalOf: null, reversedBy: null },
+  { id: 'MOV-0015', type: 'SALIDA_OT', skuId: 'SKU-OBE', delta: -360, date: '2026-12-22', ref: 'OT-0002', reason: 'Salida confirmada OT-0002 (100%)', responsible: RESPONSIBLE_AGRONOMIST, orderId: 'OT-0002', reversalOf: null, reversedBy: null },
   { id: 'MOV-0016', type: 'AJUSTE', skuId: 'SKU-MFR', delta: -150, date: '2026-12-22', ref: 'CONTEO-52', reason: 'Merma por purga de manguera', responsible: RESPONSIBLE_AGRONOMIST, orderId: null, reversalOf: null, reversedBy: null }
 ];
 
@@ -762,7 +768,7 @@ create table if not exists kardex_movimientos (
 );`;
 
 // ============================================================================
-// FUNCIONES DE CÁLCULO AGRONÓMICO, TANQUES Y CONSOLIDACIÓN
+// FUNCIONES DE CÁLCULO AGRONÓMICO, 3 TANQUES (REMANENTE EN T3) Y CONSOLIDACIÓN
 // ============================================================================
 
 function round2(n) {
@@ -805,16 +811,32 @@ function getNextMovCode(movements, offset = 1) {
   return `MOV-${String(max + offset).padStart(4, '0')}`;
 }
 
+/**
+ * Reparte el volumen total de agua en 3 tanques fijos:
+ * - Tanque 1: hasta rawCap
+ * - Tanque 2: hasta rawCap (si queda agua)
+ * - Tanque 3: absorbe el remanente restante (incluso si supera rawCap)
+ */
+function splitWaterIntoThreeTanks(totalWater, rawCap) {
+  const total = Math.max(0, round2(totalWater));
+  const cap = Math.max(1, Number(rawCap) || 600);
+  if (total === 0) return [0, 0, 0];
+
+  const t1 = Math.min(total, cap);
+  const remAfter1 = Math.max(0, round2(total - t1));
+  const t2 = remAfter1 > 0 ? Math.min(remAfter1, cap) : 0;
+  const t3 = Math.max(0, round2(total - t1 - t2));
+
+  return [round2(t1), round2(t2), round2(t3)];
+}
+
 function computeBlockMatrix(blockItem, skuMap) {
   const beds = Math.max(0, Number(blockItem.beds) || 0);
   const volPerBed = Math.max(0, Number(blockItem.litersPerBed) || 0);
   const totalWater = round2(beds * volPerBed);
   const rawCap = Math.max(1, Number(blockItem.tankCapacity) || 600);
-  const numTanks = totalWater > 0 ? Math.max(1, Math.ceil(totalWater / rawCap)) : 0;
-
-  const tank1Water = totalWater <= rawCap ? totalWater : rawCap;
-  const remainingWater = Math.max(0, round2(totalWater - tank1Water));
-  const avgVolPerTank = numTanks > 0 ? round2(totalWater / numTanks) : 0;
+  const [tank1Water, tank2Water, tank3Water] = splitWaterIntoThreeTanks(totalWater, rawCap);
+  const activeTanksCount = (tank1Water > 0 ? 1 : 0) + (tank2Water > 0 ? 1 : 0) + (tank3Water > 0 ? 1 : 0);
 
   const targetsSet = new Set();
   const computedItems = (blockItem.items || [])
@@ -828,14 +850,16 @@ function computeBlockMatrix(blockItem, skuMap) {
           : sku?.DOSIS_CC_O_GR_X_LITRO || 0
       );
       const qtyTank1 = round2(tank1Water * dose);
-      const qtyTank2Extra = round2(remainingWater * dose);
-      const totalQty = round2(totalWater * dose);
+      const qtyTank2 = round2(tank2Water * dose);
+      const qtyTank3 = round2(tank3Water * dose);
+      const totalQty = round2(qtyTank1 + qtyTank2 + qtyTank3);
       return {
         ...it,
         sku,
         dose,
         qtyTank1,
-        qtyTank2Extra,
+        qtyTank2,
+        qtyTank3,
         totalQty
       };
     });
@@ -848,10 +872,10 @@ function computeBlockMatrix(blockItem, skuMap) {
     volPerBed,
     totalWater,
     tankCapacity: rawCap,
-    numTanks,
+    numTanks: activeTanksCount,
     tank1Water,
-    remainingWater,
-    avgVolPerTank,
+    tank2Water,
+    tank3Water,
     combinedTarget,
     computedItems
   };
@@ -863,33 +887,82 @@ function computeOrderMatrix(order, skuMap) {
   const totalWaterAllBlocks = round2(blocks.reduce((acc, b) => acc + b.totalWater, 0));
   const totalBedsAllBlocks = blocks.reduce((acc, b) => acc + b.beds, 0);
 
-  const reqMap = {};
+  // Requerimientos separados por bloque (sin agrupar bloques en una sola fila)
+  const requirementsByBlock = [];
   blocks.forEach((b) => {
     b.computedItems.forEach((it) => {
       if (!it.skuId) return;
-      if (!reqMap[it.skuId]) {
-        reqMap[it.skuId] = {
-          skuId: it.skuId,
-          sku: it.sku,
-          totalQty: 0,
-          blocksUsed: []
-        };
-      }
-      reqMap[it.skuId].totalQty = round2(reqMap[it.skuId].totalQty + it.totalQty);
-      if (!reqMap[it.skuId].blocksUsed.includes(b.block)) {
-        reqMap[it.skuId].blocksUsed.push(b.block);
-      }
+      requirementsByBlock.push({
+        key: `${b.id}::${it.skuId}`,
+        blockId: b.id,
+        blockCode: b.block || '—',
+        skuId: it.skuId,
+        sku: it.sku,
+        totalQty: it.totalQty
+      });
     });
   });
 
-  const requirements = Object.values(reqMap);
+  // Consolidado por SKU (útil para inventario / tableros)
+  const reqMap = {};
+  requirementsByBlock.forEach((r) => {
+    if (!reqMap[r.skuId]) {
+      reqMap[r.skuId] = {
+        skuId: r.skuId,
+        sku: r.sku,
+        totalQty: 0,
+        blocksUsed: []
+      };
+    }
+    reqMap[r.skuId].totalQty = round2(reqMap[r.skuId].totalQty + r.totalQty);
+    if (!reqMap[r.skuId].blocksUsed.includes(r.blockCode)) {
+      reqMap[r.skuId].blocksUsed.push(r.blockCode);
+    }
+  });
+
   return {
     meta,
     blocks,
     totalWaterAllBlocks,
     totalBedsAllBlocks,
-    requirements
+    requirementsByBlock,
+    requirements: Object.values(reqMap)
   };
+}
+
+/**
+ * Calcula la fracción real ejecutada (0 a 1) a partir del checklist de tanques por bloque.
+ * Si la OT es histórica o no tiene checks marcados, asume 100% (1).
+ */
+function computeOrderExecutionRatio(order, computedMatrix) {
+  const checksMap = order?.tanksExecutedByBlock || {};
+  const keys = Object.keys(checksMap);
+  if (keys.length === 0) {
+    const savedPct = Number(order?.executionPercent);
+    if (Number.isFinite(savedPct) && savedPct >= 0 && savedPct <= 100) {
+      return round2(savedPct / 100);
+    }
+    return 1;
+  }
+
+  let totalWater = 0;
+  let executedWater = 0;
+
+  (computedMatrix?.blocks || []).forEach((b) => {
+    const blockChecks = checksMap[b.id] || [true, true, true];
+    const tankWaters = [b.tank1Water, b.tank2Water, b.tank3Water];
+    tankWaters.forEach((w, idx) => {
+      if (w > 0) {
+        totalWater = round2(totalWater + w);
+        if (blockChecks[idx] !== false) {
+          executedWater = round2(executedWater + w);
+        }
+      }
+    });
+  });
+
+  if (totalWater <= 0) return 1;
+  return round2(executedWater / totalWater);
 }
 
 function createBlankDraftBlock(index = 1) {
@@ -945,17 +1018,16 @@ function emptySkuTemplate() {
 }
 
 // ============================================================================
-// SUBCOMPONENTES REUTILIZABLES: PLANILLA MATRICIAL Y CUADRITO DE REQUERIMIENTOS
+// SUBCOMPONENTES REUTILIZABLES: INSUMOS POR BLOQUE Y PLANILLA DE 3 TANQUES
 // ============================================================================
 
 function OrderRequirementsCard({
-  requirements,
+  requirementsByBlock,
   inventoryBySku,
-  compact = false,
   forPrint = false,
   agronomistName = RESPONSIBLE_AGRONOMIST
 }) {
-  if (!requirements || requirements.length === 0) {
+  if (!requirementsByBlock || requirementsByBlock.length === 0) {
     return (
       <div className="bg-white border border-slate-200 rounded-xl p-4 text-xs text-slate-500">
         Sin insumos calculados en la orden actual.
@@ -982,12 +1054,12 @@ function OrderRequirementsCard({
           <Package className="w-4 h-4 text-[#15803D]" />
           <span className="text-xs font-bold uppercase tracking-wide text-slate-900">
             {forPrint
-              ? 'REQUERIMIENTO Y ENTREGA DE INSUMOS DE LA ORDEN'
-              : 'Requerimiento de Insumos de la Orden'}
+              ? 'REQUERIMIENTO Y ENTREGA DE INSUMOS POR BLOQUE'
+              : 'Requerimiento de Insumos por Bloque'}
           </span>
         </div>
         <span className="text-[11px] font-medium text-[#15803D]">
-          {requirements.length} producto(s)
+          {requirementsByBlock.length} registro(s)
         </span>
       </div>
 
@@ -1003,7 +1075,7 @@ function OrderRequirementsCard({
             >
               <th className="py-2 px-3">Código</th>
               <th className="py-2 px-3">Producto Comercial</th>
-              {!compact && <th className="py-2 px-3">Bloques</th>}
+              <th className="py-2 px-3">Bloque</th>
               <th className="py-2 px-3 text-right">Total Requerido</th>
               <th className="py-2 px-3 text-right">Equiv. (Kg / L)</th>
               {!forPrint && <th className="py-2 px-3 text-right">Saldo Disp. Bodega</th>}
@@ -1012,7 +1084,7 @@ function OrderRequirementsCard({
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-200">
-            {requirements.map((req) => {
+            {requirementsByBlock.map((req) => {
               const um = req.sku?.UM || 'cc';
               const convUnit = um.toLowerCase() === 'gr' ? 'Kg' : 'L';
               const convVal = round2(req.totalQty / 1000);
@@ -1021,18 +1093,14 @@ function OrderRequirementsCard({
               const missing = available < req.totalQty;
 
               return (
-                <tr key={req.skuId} className={missing && !forPrint ? 'bg-rose-50/60' : ''}>
+                <tr key={req.key} className={missing && !forPrint ? 'bg-rose-50/60' : ''}>
                   <td className="py-2 px-3 font-mono text-[11px] text-slate-700">
                     {req.sku?.COD || req.skuId}
                   </td>
                   <td className="py-2 px-3 font-semibold text-slate-900">
                     {req.sku?.NOMBRE_PRODUCTO || req.skuId}
                   </td>
-                  {!compact && (
-                    <td className="py-2 px-3 text-slate-600">
-                      {req.blocksUsed.join(', ')}
-                    </td>
-                  )}
+                  <td className="py-2 px-3 font-bold text-slate-800">{req.blockCode}</td>
                   <td className="py-2 px-3 text-right font-bold tabular-nums text-slate-900">
                     {req.totalQty.toLocaleString('es-CO')} {um}
                   </td>
@@ -1047,8 +1115,8 @@ function OrderRequirementsCard({
                   {!forPrint && (
                     <td className="py-2 px-3 text-center">
                       {missing ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-100 text-rose-800 border border-rose-200">
-                          Faltan {round2(req.totalQty - available).toLocaleString('es-CO')} {um}
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-900 border border-amber-300">
+                          Aviso: -{round2(req.totalQty - available).toLocaleString('es-CO')} {um}
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-[#15803D] border border-emerald-200">
@@ -1106,13 +1174,13 @@ function FieldMatrixSheet({
     <div
       className={`bg-white ${
         forPrint
-          ? 'border-2 border-slate-900 p-3 text-slate-950'
+          ? 'w-full max-w-none border-2 border-slate-900 p-2 text-slate-950 overflow-visible print:w-full'
           : 'border border-slate-300 rounded-xl p-4 shadow-xs overflow-x-auto'
       }`}
     >
-      <div className="border-2 border-slate-800 mb-3">
+      <div className={`border-2 border-slate-800 ${forPrint ? 'mb-2' : 'mb-3'}`}>
         <div className="grid grid-cols-12 divide-x divide-slate-800 text-xs">
-          <div className="col-span-12 md:col-span-8 p-2.5 flex flex-col justify-center items-center text-center bg-emerald-50/50">
+          <div className="col-span-12 md:col-span-8 p-2 flex flex-col justify-center items-center text-center bg-emerald-50/50">
             <div className="text-xs sm:text-sm font-extrabold tracking-wide text-slate-900 uppercase">
               PROGRAMA DE CONTROL DE ASPERSIÓN SEMANAL
             </div>
@@ -1120,28 +1188,28 @@ function FieldMatrixSheet({
               {farmName}
             </div>
           </div>
-          <div className="col-span-12 md:col-span-4 grid grid-cols-2 divide-x divide-y divide-slate-800 text-[11px]">
-            <div className="p-1.5">
-              <span className="text-slate-500 block text-[9px] uppercase font-semibold">ORDEN</span>
+          <div className="col-span-12 md:col-span-4 grid grid-cols-2 divide-x divide-y divide-slate-800 text-[10px]">
+            <div className="p-1">
+              <span className="text-slate-500 block text-[8px] uppercase font-semibold">ORDEN</span>
               <strong className="font-mono text-xs">{otLabel || 'NUEVA OT'}</strong>
             </div>
-            <div className="p-1.5">
-              <span className="text-slate-500 block text-[9px] uppercase font-semibold">SEMANA / AÑO</span>
+            <div className="p-1">
+              <span className="text-slate-500 block text-[8px] uppercase font-semibold">SEMANA / AÑO</span>
               <strong>
                 SEM {meta.week} · {meta.year}
               </strong>
             </div>
-            <div className="p-1.5">
-              <span className="text-slate-500 block text-[9px] uppercase font-semibold">PROGRAMADO POR</span>
+            <div className="p-1">
+              <span className="text-slate-500 block text-[8px] uppercase font-semibold">PROGRAMADO POR</span>
               <strong>{responsibleName}</strong>
             </div>
-            <div className="p-1.5">
-              <span className="text-slate-500 block text-[9px] uppercase font-semibold">CUADRILLA</span>
+            <div className="p-1">
+              <span className="text-slate-500 block text-[8px] uppercase font-semibold">CUADRILLA</span>
               <strong>{crewLabel || order.crew || 'SIN ASIGNAR'}</strong>
             </div>
           </div>
         </div>
-        <div className="border-t border-slate-800 px-3 py-1.5 bg-slate-50 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+        <div className="border-t border-slate-800 px-2.5 py-1 bg-slate-50 flex flex-wrap items-center justify-between gap-2 text-[10px]">
           <div>
             <strong>DÍA / FECHA APLICACIÓN:</strong>{' '}
             {order.applicationDate ? `${meta.dayName} (${order.applicationDate})` : '—'}
@@ -1156,28 +1224,31 @@ function FieldMatrixSheet({
         </div>
       </div>
 
-      <div className="overflow-x-auto">
-        <table className="w-full text-[11px] border-collapse border border-slate-800">
+      <div className={forPrint ? 'w-full overflow-visible' : 'overflow-x-auto'}>
+        <table
+          className={`w-full border-collapse border border-slate-800 ${
+            forPrint ? 'text-[8px] leading-tight table-fixed' : 'text-[11px]'
+          }`}
+        >
           <thead>
-            <tr className="bg-slate-100 text-slate-900 uppercase text-[10px] font-bold">
-              <th className="border border-slate-700 px-2 py-1.5 text-center">Día</th>
-              <th className="border border-slate-700 px-2 py-1.5 text-center">Bloque</th>
-              <th className="border border-slate-700 px-2 py-1.5 text-center"># Camas</th>
-              <th className="border border-slate-700 px-2 py-1.5 text-left">Implemento / Naves</th>
-              <th className="border border-slate-700 px-2 py-1.5 text-center">Blanco Biológico</th>
-              <th className="border border-slate-700 px-2 py-1.5 text-left">Forma de Aplicación</th>
-              <th className="border border-slate-700 px-1.5 py-1.5 text-center">Vol/Cama</th>
-              <th className="border border-slate-700 px-1.5 py-1.5 text-center"># Tanq.</th>
-              <th className="border border-slate-700 px-2 py-1.5 text-right">Vol. Total (L)</th>
-              <th className="border border-slate-700 px-2 py-1.5 text-right">Vol/Tanque (L)</th>
-              <th className="border border-slate-700 px-2 py-1.5 text-left bg-emerald-50">Producto</th>
-              <th className="border border-slate-700 px-2 py-1.5 text-left bg-emerald-50">Ingrediente Activo</th>
-              <th className="border border-slate-700 px-1.5 py-1.5 text-right bg-emerald-50">Dosis</th>
-              <th className="border border-slate-700 px-2 py-1.5 text-right bg-emerald-50">Cant. Tanq 1</th>
-              <th className="border border-slate-700 px-2 py-1.5 text-right bg-emerald-50">Cant. Restante</th>
-              <th className="border border-slate-700 px-2 py-1.5 text-right bg-emerald-100/80">Total Bloque</th>
-              <th className="border border-slate-700 px-1.5 py-1.5 text-center">REI</th>
-              <th className="border border-slate-700 px-1.5 py-1.5 text-center">Cat. Tox</th>
+            <tr
+              className={`uppercase font-bold text-white ${
+                forPrint ? 'text-[7px]' : 'text-[10px]'
+              }`}
+            >
+              <th className="border border-slate-800 bg-sky-600 px-1 py-1.5 text-center">Bloque</th>
+              <th className="border border-slate-800 bg-sky-600 px-1 py-1.5 text-center">Camas</th>
+              <th className="border border-slate-800 bg-sky-600 px-1 py-1.5 text-left">Producto</th>
+              <th className="border border-slate-800 bg-sky-600 px-1 py-1.5 text-center">Cat.</th>
+              <th className="border border-slate-800 bg-red-600 px-1 py-1.5 text-right">Pesada 1</th>
+              <th className="border border-slate-800 bg-sky-500 px-1 py-1.5 text-right">TANQUE 1</th>
+              <th className="border border-slate-800 bg-red-600 px-1 py-1.5 text-right">Pesada 2</th>
+              <th className="border border-slate-800 bg-sky-500 px-1 py-1.5 text-right">TANQUE 2</th>
+              <th className="border border-slate-800 bg-red-600 px-1 py-1.5 text-right">Pesada 3</th>
+              <th className="border border-slate-800 bg-sky-500 px-1 py-1.5 text-right">TANQUE 3</th>
+              <th className="border border-slate-800 bg-emerald-700 px-1 py-1.5 text-right">Total Prod.</th>
+              <th className="border border-slate-800 bg-slate-800 px-1 py-1.5 text-right">Total Litros</th>
+              <th className="border border-slate-800 bg-slate-700 px-1 py-1.5 text-center">REI</th>
             </tr>
           </thead>
           <tbody>
@@ -1186,24 +1257,15 @@ function FieldMatrixSheet({
               if (b.computedItems.length === 0) {
                 return (
                   <tr key={b.id} className="border-t-2 border-slate-800">
-                    <td className="border border-slate-600 px-2 py-2 text-center font-semibold">{meta.dayName}</td>
-                    <td className="border border-slate-600 px-2 py-2 text-center font-bold">{b.block || '—'}</td>
-                    <td className="border border-slate-600 px-2 py-2 text-center tabular-nums">{b.beds || '—'}</td>
-                    <td className="border border-slate-600 px-2 py-2">
-                      <div className="font-semibold">{b.implement || '—'}</div>
-                      {b.bays && <div className="text-[10px] text-slate-600">NAVE {b.bays}</div>}
-                    </td>
-                    <td className="border border-slate-600 px-2 py-2 text-center">—</td>
-                    <td className="border border-slate-600 px-2 py-2">{b.applicationForm || '—'}</td>
-                    <td className="border border-slate-600 px-1.5 py-2 text-center tabular-nums">{b.volPerBed || '—'}</td>
-                    <td className="border border-slate-600 px-1.5 py-2 text-center tabular-nums">{b.numTanks || '—'}</td>
-                    <td className="border border-slate-600 px-2 py-2 text-right tabular-nums font-semibold">{b.totalWater || '—'}</td>
-                    <td className="border border-slate-600 px-2 py-2 text-right tabular-nums">
-                      {b.totalWater > 0 ? b.tank1Water.toFixed(1) : '—'}
-                    </td>
-                    <td colSpan={8} className="border border-slate-600 px-3 py-2 text-center text-slate-400">
+                    <td className="border border-slate-700 px-1.5 py-1.5 text-center font-bold">{b.block || '—'}</td>
+                    <td className="border border-slate-700 px-1.5 py-1.5 text-center tabular-nums">{b.beds || '—'}</td>
+                    <td colSpan={9} className="border border-slate-700 px-2 py-1.5 text-center text-slate-400">
                       Pendiente seleccionar productos
                     </td>
+                    <td className="border border-slate-700 px-1.5 py-1.5 text-right tabular-nums font-bold">
+                      {b.totalWater.toLocaleString('es-CO')}
+                    </td>
+                    <td className="border border-slate-700 px-1.5 py-1.5 text-center">—</td>
                   </tr>
                 );
               }
@@ -1215,68 +1277,67 @@ function FieldMatrixSheet({
                 >
                   {idx === 0 && (
                     <>
-                      <td rowSpan={rowSpan} className="border border-slate-700 px-2 py-2 text-center font-semibold align-top">
-                        {meta.dayName}
+                      <td
+                        rowSpan={rowSpan}
+                        className="border border-slate-700 px-1 py-1 text-center font-extrabold align-top bg-slate-50"
+                      >
+                        <div>{b.block}</div>
+                        <div className="text-[7px] font-normal text-slate-500">{meta.dayName}</div>
                       </td>
-                      <td rowSpan={rowSpan} className="border border-slate-700 px-2 py-2 text-center font-extrabold text-sm align-top bg-slate-50/70">
-                        {b.block}
-                      </td>
-                      <td rowSpan={rowSpan} className="border border-slate-700 px-2 py-2 text-center tabular-nums font-semibold align-top">
+                      <td
+                        rowSpan={rowSpan}
+                        className="border border-slate-700 px-1 py-1 text-center tabular-nums font-semibold align-top"
+                      >
                         {b.beds}
-                      </td>
-                      <td rowSpan={rowSpan} className="border border-slate-700 px-2 py-2 align-top">
-                        <div className="font-bold text-slate-900">{b.implement}</div>
-                        {b.bays && <div className="text-[10px] text-slate-600 font-medium">NAVE {b.bays}</div>}
-                      </td>
-                      <td rowSpan={rowSpan} className="border border-slate-700 px-2 py-2 text-center font-semibold align-top">
-                        {b.combinedTarget}
-                      </td>
-                      <td rowSpan={rowSpan} className="border border-slate-700 px-2 py-2 font-medium align-top">
-                        {b.applicationForm}
-                      </td>
-                      <td rowSpan={rowSpan} className="border border-slate-700 px-1.5 py-2 text-center tabular-nums align-top">
-                        {b.volPerBed}
-                      </td>
-                      <td rowSpan={rowSpan} className="border border-slate-700 px-1.5 py-2 text-center tabular-nums font-bold align-top">
-                        {b.numTanks}
-                      </td>
-                      <td rowSpan={rowSpan} className="border border-slate-700 px-2 py-2 text-right tabular-nums font-bold align-top">
-                        {b.totalWater.toLocaleString('es-CO')}
-                      </td>
-                      <td rowSpan={rowSpan} className="border border-slate-700 px-2 py-2 text-right tabular-nums align-top">
-                        <div>{b.tank1Water.toFixed(1)}</div>
-                        {b.remainingWater > 0 && (
-                          <div className="text-[9px] text-slate-500">
-                            Rest: {b.remainingWater.toFixed(1)} L
-                          </div>
-                        )}
                       </td>
                     </>
                   )}
-                  <td className="border border-slate-600 px-2 py-1.5 font-bold text-slate-900">
+                  <td className="border border-slate-600 px-1 py-1 font-bold text-slate-900 break-words">
                     {it.sku?.NOMBRE_PRODUCTO || it.skuId}
+                    <span className="block text-[7px] font-normal text-slate-500">
+                      Dosis: {it.dose} {it.sku?.UM || 'cc'}/L
+                    </span>
                   </td>
-                  <td className="border border-slate-600 px-2 py-1.5 text-slate-700 max-w-[200px]">
-                    {it.sku?.INGREDIENTE_ACTIVO || '-'}
-                  </td>
-                  <td className="border border-slate-600 px-1.5 py-1.5 text-right tabular-nums font-medium">
-                    {it.dose.toFixed(2)}
-                  </td>
-                  <td className="border border-slate-600 px-2 py-1.5 text-right tabular-nums font-semibold">
-                    {it.qtyTank1.toLocaleString('es-CO')}
-                  </td>
-                  <td className="border border-slate-600 px-2 py-1.5 text-right tabular-nums text-slate-700">
-                    {it.qtyTank2Extra.toLocaleString('es-CO')}
-                  </td>
-                  <td className="border border-slate-600 px-2 py-1.5 text-right tabular-nums font-bold bg-emerald-50/50">
-                    {it.totalQty.toLocaleString('es-CO')} {it.sku?.UM || 'cc'}
-                  </td>
-                  <td className="border border-slate-600 px-1.5 py-1.5 text-center tabular-nums">
-                    {it.sku?.IRES_REENTRADA ?? 0}h
-                  </td>
-                  <td className="border border-slate-600 px-1.5 py-1.5 text-center font-semibold">
+                  <td className="border border-slate-600 px-1 py-1 text-center font-semibold">
                     {it.sku?.CATEGORIA || 'NA'}
                   </td>
+                  <td className="border border-slate-600 px-1 py-1 text-right tabular-nums font-semibold text-red-700">
+                    {it.qtyTank1 > 0 ? it.qtyTank1.toLocaleString('es-CO') : ''}
+                  </td>
+                  <td className="border border-slate-600 px-1 py-1 text-right tabular-nums font-bold text-sky-900 bg-sky-50/40">
+                    {b.tank1Water > 0 ? b.tank1Water.toLocaleString('es-CO') : ''}
+                  </td>
+                  <td className="border border-slate-600 px-1 py-1 text-right tabular-nums font-semibold text-red-700">
+                    {it.qtyTank2 > 0 ? it.qtyTank2.toLocaleString('es-CO') : ''}
+                  </td>
+                  <td className="border border-slate-600 px-1 py-1 text-right tabular-nums font-bold text-sky-900 bg-sky-50/40">
+                    {b.tank2Water > 0 ? b.tank2Water.toLocaleString('es-CO') : ''}
+                  </td>
+                  <td className="border border-slate-600 px-1 py-1 text-right tabular-nums font-semibold text-red-700">
+                    {it.qtyTank3 > 0 ? it.qtyTank3.toLocaleString('es-CO') : ''}
+                  </td>
+                  <td className="border border-slate-600 px-1 py-1 text-right tabular-nums font-bold text-sky-900 bg-sky-50/40">
+                    {b.tank3Water > 0 ? b.tank3Water.toLocaleString('es-CO') : ''}
+                  </td>
+                  <td className="border border-slate-600 px-1 py-1 text-right tabular-nums font-extrabold bg-emerald-50/60">
+                    {it.totalQty.toLocaleString('es-CO')} {it.sku?.UM || 'cc'}
+                  </td>
+                  {idx === 0 && (
+                    <>
+                      <td
+                        rowSpan={rowSpan}
+                        className="border border-slate-700 px-1 py-1 text-right tabular-nums font-extrabold align-top bg-slate-50"
+                      >
+                        {b.totalWater.toLocaleString('es-CO')}
+                      </td>
+                      <td
+                        rowSpan={rowSpan}
+                        className="border border-slate-700 px-1 py-1 text-center tabular-nums align-top"
+                      >
+                        {it.sku?.IRES_REENTRADA ?? 0}h
+                      </td>
+                    </>
+                  )}
                 </tr>
               ));
             })}
@@ -1285,7 +1346,7 @@ function FieldMatrixSheet({
       </div>
 
       {order.observations && (
-        <div className="mt-2.5 border border-slate-700 px-3 py-1.5 text-[11px] bg-slate-50">
+        <div className={`border border-slate-700 px-2.5 py-1 bg-slate-50 ${forPrint ? 'mt-1.5 text-[9px]' : 'mt-2.5 text-[11px]'}`}>
           <strong>OBSERVACIONES:</strong> {order.observations}
         </div>
       )}
@@ -1363,6 +1424,10 @@ export default function App() {
   const [detailOrderId, setDetailOrderId] = useState(null);
   const [editingOrderDraft, setEditingOrderDraft] = useState(null);
   const [printingOrderId, setPrintingOrderId] = useState(null);
+
+  // Filtros de Tableros (sin exportación a Excel)
+  const [dashWeekFilter, setDashWeekFilter] = useState('ALL');
+  const [dashCrewFilter, setDashCrewFilter] = useState('ALL');
 
   const [invSubTab, setInvSubTab] = useState('summary');
   const [entryModalOpen, setEntryModalOpen] = useState(false);
@@ -1511,7 +1576,6 @@ export default function App() {
           });
         }
 
-        // Si SKUs o Listas ya existen en Supabase, la BD manda (incluso si OTs o Kardex están vacíos en 0)
         const hasCloudCatalog =
           (Array.isArray(dbSkus) && dbSkus.length > 0) ||
           (Array.isArray(dbLists) && dbLists.length > 0);
@@ -1540,7 +1604,6 @@ export default function App() {
           setMovements(nextMovs);
         }
 
-        // Solo sembrar datos iniciales si los catálogos maestros de Supabase están vacíos
         const needsInitialSeed = !dbSkus?.length || !dbLists?.length;
 
         if (needsInitialSeed) {
@@ -1616,39 +1679,6 @@ export default function App() {
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tenant, skus, lists, orders, movements, isOnline]);
-
-  useEffect(() => {
-    try {
-      const manifest = {
-        name: 'FitoControl · Gestión Fitosanitaria y Bodega',
-        short_name: 'FitoControl',
-        start_url: '.',
-        display: 'standalone',
-        background_color: '#F6F7F5',
-        theme_color: '#15803D'
-      };
-      const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
-      const url = URL.createObjectURL(blob);
-      let link = document.querySelector('link[rel="manifest"]');
-      if (!link) {
-        link = document.createElement('link');
-        link.rel = 'manifest';
-        document.head.appendChild(link);
-      }
-      link.href = url;
-
-      if ('serviceWorker' in navigator) {
-        const swCode = `self.addEventListener('install', () => self.skipWaiting()); self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));`;
-        const swBlob = new Blob([swCode], { type: 'application/javascript' });
-        const swUrl = URL.createObjectURL(swBlob);
-        navigator.serviceWorker.register(swUrl).catch(() => {});
-      }
-
-      return () => URL.revokeObjectURL(url);
-    } catch {
-      return undefined;
-    }
-  }, []);
 
   const showToast = (msg) => {
     setToast(msg);
@@ -1754,7 +1784,7 @@ export default function App() {
   }, [skus, movements, orders, skuMap]);
 
   // ==========================================================================
-  // CÁLCULO DE SEMÁFORO REI POR BLOQUE (HORA REAL DEL DISPOSITIVO)
+  // CÁLCULO DE SEMÁFORO REI POR BLOQUE (SOLO AVISO, NO BLOQUEA)
   // ==========================================================================
 
   const [nowTick, setNowTick] = useState(() => Date.now());
@@ -1922,6 +1952,11 @@ export default function App() {
         }))
     }));
 
+    const initialChecks = {};
+    cleanedBlocks.forEach((b) => {
+      initialChecks[b.id] = [true, true, true];
+    });
+
     const newOt = {
       id: nextOtCode,
       crew: selectedCrewForOt,
@@ -1931,6 +1966,8 @@ export default function App() {
       responsible: activeAgronomist,
       observations: draft.observations || '',
       executedAt: null,
+      executionPercent: 100,
+      tanksExecutedByBlock: initialChecks,
       blocks: JSON.parse(JSON.stringify(cleanedBlocks))
     };
 
@@ -1942,12 +1979,39 @@ export default function App() {
   };
 
   // ==========================================================================
-  // LÓGICA DE EDICIÓN DE OT, CAMBIO DE ESTADO Y SINCRONIZACIÓN CON KARDEX
+  // LÓGICA DE EDICIÓN, CHECKLIST POR TANQUE, % REAL Y KARDEX
   // ==========================================================================
 
   const openOrderDetail = (order) => {
+    const checks = { ...(order.tanksExecutedByBlock || {}) };
+    (order.blocks || []).forEach((b) => {
+      if (!checks[b.id]) checks[b.id] = [true, true, true];
+    });
+    const hydrated = {
+      ...JSON.parse(JSON.stringify(order)),
+      tanksExecutedByBlock: checks,
+      executionPercent: order.executionPercent ?? 100
+    };
     setDetailOrderId(order.id);
-    setEditingOrderDraft(JSON.parse(JSON.stringify(order)));
+    setEditingOrderDraft(hydrated);
+  };
+
+  const toggleTankCheck = (blockId, tankIndex) => {
+    setEditingOrderDraft((prev) => {
+      if (!prev) return prev;
+      const currentChecks = { ...(prev.tanksExecutedByBlock || {}) };
+      const arr = [...(currentChecks[blockId] || [true, true, true])];
+      arr[tankIndex] = !arr[tankIndex];
+      currentChecks[blockId] = arr;
+
+      const tempOrder = { ...prev, tanksExecutedByBlock: currentChecks };
+      const comp = computeOrderMatrix(tempOrder, skuMap);
+      const ratio = computeOrderExecutionRatio(tempOrder, comp);
+      return {
+        ...tempOrder,
+        executionPercent: Math.round(ratio * 1000) / 10
+      };
+    });
   };
 
   const handleSaveOrderChanges = (nextStatusOverride = null) => {
@@ -1959,11 +2023,16 @@ export default function App() {
     const wasAttended = prevOrder.status === 'ATENDIDA';
     const willBeAttended = targetStatus === 'ATENDIDA';
 
+    const comp = computeOrderMatrix(editingOrderDraft, skuMap);
+    const ratio = computeOrderExecutionRatio(editingOrderDraft, comp);
+    const execPct = Math.round(ratio * 1000) / 10;
+
     const updatedOrder = {
       ...editingOrderDraft,
       status: targetStatus,
       planningDate: prevOrder.planningDate,
       responsible: prevOrder.responsible || activeAgronomist,
+      executionPercent: execPct,
       executedAt: willBeAttended
         ? prevOrder.executedAt || new Date().toISOString()
         : targetStatus === 'CANCELADA'
@@ -1972,24 +2041,37 @@ export default function App() {
     };
 
     if (!wasAttended && willBeAttended) {
-      const comp = computeOrderMatrix(updatedOrder, skuMap);
-      const newMovs = comp.requirements.map((req, idx) => ({
-        id: getNextMovCode(movements, idx + 1),
-        type: 'SALIDA_OT',
-        skuId: req.skuId,
-        delta: -Math.abs(req.totalQty),
-        date: updatedOrder.applicationDate,
-        ref: updatedOrder.id,
-        reason: `Salida confirmada ${updatedOrder.id}`,
-        responsible: activeAgronomist,
-        orderId: updatedOrder.id,
-        reversalOf: null,
-        reversedBy: null
-      }));
+      const newMovs = comp.requirements.map((req, idx) => {
+        const appliedQty = round2(req.totalQty * ratio);
+        return {
+          id: getNextMovCode(movements, idx + 1),
+          type: 'SALIDA_OT',
+          skuId: req.skuId,
+          delta: -Math.abs(appliedQty),
+          date: updatedOrder.applicationDate,
+          ref: updatedOrder.id,
+          reason: `Salida confirmada ${updatedOrder.id} (${execPct}% ejecutado)`,
+          responsible: activeAgronomist,
+          orderId: updatedOrder.id,
+          reversalOf: null,
+          reversedBy: null
+        };
+      });
       setMovements((prev) => [...newMovs, ...prev]);
-    }
 
-    if (wasAttended && !willBeAttended) {
+      const deficitSkus = comp.requirements.filter((req) => {
+        const appliedQty = round2(req.totalQty * ratio);
+        const phys = inventoryBySku[req.skuId]?.physicalBalance ?? 0;
+        return phys - appliedQty < 0;
+      });
+      if (deficitSkus.length > 0) {
+        showToast(
+          `OT ${updatedOrder.id} cerrada (${execPct}%) con aviso de saldo negativo en ${deficitSkus.length} SKU(s).`
+        );
+      } else {
+        showToast(`Orden ${updatedOrder.id} cerrada como ATENDIDA (${execPct}%).`);
+      }
+    } else if (wasAttended && !willBeAttended) {
       const activeOtMovs = movements.filter(
         (m) => m.orderId === updatedOrder.id && m.type === 'SALIDA_OT' && !m.reversedBy
       );
@@ -2019,15 +2101,17 @@ export default function App() {
           ...prev.map((m) => (reversalMap[m.id] ? { ...m, reversedBy: reversalMap[m.id] } : m))
         ]);
       }
+      showToast(`Orden ${updatedOrder.id} actualizada (${targetStatus}).`);
+    } else {
+      showToast(`Orden ${updatedOrder.id} guardada (${targetStatus} · ${execPct}%).`);
     }
 
     setOrders((prev) => prev.map((o) => (o.id === updatedOrder.id ? updatedOrder : o)));
     setEditingOrderDraft(updatedOrder);
-    showToast(`Orden ${updatedOrder.id} actualizada (${targetStatus}).`);
   };
 
   // ==========================================================================
-  // LÓGICA DE INVENTARIO: ENTRADAS, AJUSTES Y CONTRA-ASIENTOS BLINDADOS
+  // LÓGICA DE INVENTARIO: ENTRADAS, AJUSTES Y CONTRA-ASIENTOS
   // ==========================================================================
 
   const handleRegisterEntry = (e) => {
@@ -2114,7 +2198,7 @@ export default function App() {
   };
 
   // ==========================================================================
-  // LÓGICA DE MAESTROS: CRUD SKUS Y LISTAS EDITABLES CON PROTECCIÓN DE USO
+  // LÓGICA DE MAESTROS: CRUD SKUS Y LISTAS EDITABLES
   // ==========================================================================
 
   const isSkuUsed = (skuId) => {
@@ -2368,6 +2452,106 @@ export default function App() {
   };
 
   // ==========================================================================
+  // CÁLCULOS DE TABLEROS (CONSUMIDO VS POR GASTAR · PRODUCTOS Y AGUA)
+  // ==========================================================================
+
+  const dashboardData = useMemo(() => {
+    const weeksSet = new Set();
+    const filtered = orders.filter((o) => {
+      if (o.status === 'CANCELADA') return false;
+      const meta = getIsoDateMeta(o.applicationDate);
+      weeksSet.add(String(meta.week));
+      if (dashCrewFilter !== 'ALL' && o.crew !== dashCrewFilter) return false;
+      if (dashWeekFilter !== 'ALL' && String(meta.week) !== String(dashWeekFilter)) return false;
+      return true;
+    });
+
+    let waterSpent = 0;
+    let waterPending = 0;
+
+    const waterByDay = {
+      LUNES: { spent: 0, pending: 0 },
+      MARTES: { spent: 0, pending: 0 },
+      MIÉRCOLES: { spent: 0, pending: 0 },
+      JUEVES: { spent: 0, pending: 0 },
+      VIERNES: { spent: 0, pending: 0 },
+      SÁBADO: { spent: 0, pending: 0 }
+    };
+
+    const waterByWeek = {};
+    const productsSummary = {};
+
+    filtered.forEach((o) => {
+      const comp = computeOrderMatrix(o, skuMap);
+      const isAttended = o.status === 'ATENDIDA';
+      const ratio = isAttended ? computeOrderExecutionRatio(o, comp) : 0;
+      const dayKey = comp.meta.dayName;
+      const weekKey = `SEM ${comp.meta.week}`;
+
+      if (!waterByWeek[weekKey]) {
+        waterByWeek[weekKey] = { week: comp.meta.week, label: weekKey, spent: 0, pending: 0 };
+      }
+
+      const spentWaterOrder = isAttended ? round2(comp.totalWaterAllBlocks * ratio) : 0;
+      const pendingWaterOrder = isAttended
+        ? round2(comp.totalWaterAllBlocks * (1 - ratio))
+        : comp.totalWaterAllBlocks;
+
+      waterSpent = round2(waterSpent + spentWaterOrder);
+      waterPending = round2(waterPending + pendingWaterOrder);
+
+      if (waterByDay[dayKey]) {
+        waterByDay[dayKey].spent = round2(waterByDay[dayKey].spent + spentWaterOrder);
+        waterByDay[dayKey].pending = round2(waterByDay[dayKey].pending + pendingWaterOrder);
+      }
+
+      waterByWeek[weekKey].spent = round2(waterByWeek[weekKey].spent + spentWaterOrder);
+      waterByWeek[weekKey].pending = round2(waterByWeek[weekKey].pending + pendingWaterOrder);
+
+      comp.requirementsByBlock.forEach((req) => {
+        if (!productsSummary[req.skuId]) {
+          productsSummary[req.skuId] = {
+            skuId: req.skuId,
+            cod: req.sku?.COD || req.skuId,
+            name: req.sku?.NOMBRE_PRODUCTO || req.skuId,
+            um: req.sku?.UM || 'cc',
+            spent: 0,
+            pending: 0,
+            byBlock: {}
+          };
+        }
+        const spentProd = isAttended ? round2(req.totalQty * ratio) : 0;
+        const pendingProd = isAttended
+          ? round2(req.totalQty * (1 - ratio))
+          : req.totalQty;
+
+        productsSummary[req.skuId].spent = round2(productsSummary[req.skuId].spent + spentProd);
+        productsSummary[req.skuId].pending = round2(productsSummary[req.skuId].pending + pendingProd);
+
+        const blk = req.blockCode || '—';
+        if (!productsSummary[req.skuId].byBlock[blk]) {
+          productsSummary[req.skuId].byBlock[blk] = { spent: 0, pending: 0 };
+        }
+        productsSummary[req.skuId].byBlock[blk].spent = round2(
+          productsSummary[req.skuId].byBlock[blk].spent + spentProd
+        );
+        productsSummary[req.skuId].byBlock[blk].pending = round2(
+          productsSummary[req.skuId].byBlock[blk].pending + pendingProd
+        );
+      });
+    });
+
+    return {
+      weeks: Array.from(weeksSet).sort((a, b) => Number(a) - Number(b)),
+      waterSpent,
+      waterPending,
+      waterByDay,
+      waterByWeek: Object.values(waterByWeek).sort((a, b) => a.week - b.week),
+      products: Object.values(productsSummary).sort((a, b) => a.name.localeCompare(b.name))
+    };
+  }, [orders, skuMap, dashWeekFilter, dashCrewFilter]);
+
+  // ==========================================================================
   // FILTROS Y DERIVADOS DE INTERFAZ
   // ==========================================================================
 
@@ -2416,6 +2600,7 @@ export default function App() {
   const NAV_TABS = [
     { id: 'programming', label: 'Programación', icon: Calendar },
     { id: 'history', label: 'Histórico OT', icon: ClipboardList },
+    { id: 'dashboards', label: 'Tableros', icon: BarChart3 },
     { id: 'inventory', label: 'Inventarios', icon: Package },
     { id: 'masters', label: 'Maestros', icon: FlaskConical },
     { id: 'rei', label: 'Control REI', icon: ShieldCheck, badge: activeReiCount }
@@ -2458,9 +2643,7 @@ export default function App() {
             )}
 
             <div>
-              <label className="block font-bold text-slate-700 mb-1.5">
-                Usuario
-              </label>
+              <label className="block font-bold text-slate-700 mb-1.5">Usuario</label>
               <div className="relative">
                 <User className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
                 <input
@@ -2479,9 +2662,7 @@ export default function App() {
             </div>
 
             <div>
-              <label className="block font-bold text-slate-700 mb-1.5">
-                Contraseña
-              </label>
+              <label className="block font-bold text-slate-700 mb-1.5">Contraseña</label>
               <div className="relative">
                 <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
                 <input
@@ -2531,9 +2712,15 @@ export default function App() {
   if (printingOrder) {
     const printComp = computeOrderMatrix(printingOrder, skuMap);
     return (
-      <div className="min-h-screen bg-white text-slate-950 p-4 sm:p-8">
-        <style>{`@media print { @page { size: landscape; margin: 8mm; } }`}</style>
-        <div className="max-w-[1300px] mx-auto space-y-4">
+      <div className="min-h-screen bg-white text-slate-950 p-4 sm:p-6 print:p-0">
+        <style>{`
+          @media print {
+            @page { size: landscape; margin: 6mm; }
+            html, body { width: 100%; margin: 0; padding: 0; overflow: visible !important; }
+            .print-full-sheet { max-width: none !important; width: 100% !important; }
+          }
+        `}</style>
+        <div className="print-full-sheet max-w-[1440px] mx-auto space-y-3 print:space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200 print:hidden">
             <button
               onClick={() => setPrintingOrderId(null)}
@@ -2565,7 +2752,7 @@ export default function App() {
           />
 
           <OrderRequirementsCard
-            requirements={printComp.requirements}
+            requirementsByBlock={printComp.requirementsByBlock}
             inventoryBySku={inventoryBySku}
             agronomistName={printingOrder.responsible || activeAgronomist}
             forPrint
@@ -2621,7 +2808,7 @@ export default function App() {
                     setActiveTab(t.id);
                     if (t.id !== 'history') setDetailOrderId(null);
                   }}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold transition cursor-pointer ${
                     active
                       ? 'bg-[#15803D] text-white shadow-xs'
                       : 'text-slate-600 hover:bg-slate-100'
@@ -2725,7 +2912,7 @@ export default function App() {
                   </span>
                 </div>
                 <p className="text-xs text-slate-500">
-                  Responsable técnico: <strong className="text-slate-700">{activeAgronomist} · Agrónomo</strong>
+                  Responsable técnico: <strong className="text-slate-700">{activeAgronomist} · Agrónomo</strong> · Reparto en 3 tanques (T3 absorbe remanente)
                 </p>
               </div>
 
@@ -2833,7 +3020,7 @@ export default function App() {
             </div>
 
             <OrderRequirementsCard
-              requirements={draftComputed.requirements}
+              requirementsByBlock={draftComputed.requirementsByBlock}
               inventoryBySku={inventoryBySku}
             />
 
@@ -2877,7 +3064,7 @@ export default function App() {
                               Bloque #{bIdx + 1} {b.block ? `· ${b.block}` : ''}
                             </span>
                             <span className="text-xs text-slate-500 font-medium">
-                              {b.totalWater.toLocaleString('es-CO')} L · {b.numTanks} tanque(s)
+                              {b.totalWater.toLocaleString('es-CO')} L · T1:{b.tank1Water} / T2:{b.tank2Water} / T3:{b.tank3Water}
                             </span>
                           </div>
                           {draft.blocks.length > 1 && (
@@ -2897,10 +3084,10 @@ export default function App() {
                         </div>
 
                         {reiLock && (
-                          <div className="bg-rose-50 border border-rose-200 text-rose-900 rounded-lg px-3 py-2 text-[11px] flex items-center gap-2">
-                            <ShieldCheck className="w-4 h-4 shrink-0 text-rose-700" />
+                          <div className="bg-amber-50 border border-amber-300 text-amber-950 rounded-lg px-3 py-2 text-[11px] flex items-center gap-2">
+                            <ShieldCheck className="w-4 h-4 shrink-0 text-amber-700" />
                             <span>
-                              <strong>Restricción REI activa en Bloque {b.block}:</strong>{' '}
+                              <strong>Aviso REI en Bloque {b.block} (no bloquea programación):</strong>{' '}
                               {reiLock.remainingHours}h restantes ({reiLock.restrictiveProduct}).
                             </span>
                           </div>
@@ -3009,7 +3196,7 @@ export default function App() {
 
                           <div className="p-2 rounded-lg bg-emerald-50/70 border border-[#15803D]/30">
                             <span className="block text-[10px] font-bold text-[#15803D]">
-                              # TANQUES / AGUA
+                              TANQUES / AGUA
                             </span>
                             <div className="mt-1 font-extrabold text-slate-900 tabular-nums">
                               {b.numTanks} Tanq · {b.totalWater} L
@@ -3089,8 +3276,9 @@ export default function App() {
                                 : selectedSku?.DOSIS_CC_O_GR_X_LITRO || 0
                             );
                             const qtyT1 = selectedSku ? round2(b.tank1Water * doseNum) : 0;
-                            const qtyRest = selectedSku ? round2(b.remainingWater * doseNum) : 0;
-                            const totalProd = selectedSku ? round2(b.totalWater * doseNum) : 0;
+                            const qtyT2 = selectedSku ? round2(b.tank2Water * doseNum) : 0;
+                            const qtyT3 = selectedSku ? round2(b.tank3Water * doseNum) : 0;
+                            const totalProd = round2(qtyT1 + qtyT2 + qtyT3);
 
                             return (
                               <div
@@ -3168,24 +3356,22 @@ export default function App() {
                                 </div>
 
                                 {selectedSku && (
-                                  <div className="grid grid-cols-3 gap-1.5 bg-emerald-50/90 border border-emerald-200 rounded p-2 text-[10px]">
+                                  <div className="grid grid-cols-4 gap-1.5 bg-emerald-50/90 border border-emerald-200 rounded p-2 text-[10px] tabular-nums">
                                     <div>
-                                      <span className="text-slate-500 block">I.A. / Blanco</span>
-                                      <strong className="text-slate-800 line-clamp-1">
-                                        {selectedSku.BLANCO_BIOLOGICO} · {selectedSku.INGREDIENTE_ACTIVO}
-                                      </strong>
+                                      <span className="text-slate-500 block">Pesada 1</span>
+                                      <strong>{qtyT1} {selectedSku.UM}</strong>
                                     </div>
                                     <div>
-                                      <span className="text-slate-500 block">Tanq 1 / Restante</span>
-                                      <strong className="tabular-nums text-slate-900">
-                                        {qtyT1} / {qtyRest} {selectedSku.UM}
-                                      </strong>
+                                      <span className="text-slate-500 block">Pesada 2</span>
+                                      <strong>{qtyT2} {selectedSku.UM}</strong>
+                                    </div>
+                                    <div>
+                                      <span className="text-slate-500 block">Pesada 3</span>
+                                      <strong>{qtyT3} {selectedSku.UM}</strong>
                                     </div>
                                     <div className="text-right">
-                                      <span className="text-slate-500 block">
-                                        Total ({selectedSku.IRES_REENTRADA}h REI)
-                                      </span>
-                                      <strong className="text-xs font-extrabold text-[#15803D] tabular-nums">
+                                      <span className="text-slate-500 block">Total</span>
+                                      <strong className="text-[#15803D] font-extrabold">
                                         {totalProd.toLocaleString('es-CO')} {selectedSku.UM}
                                       </strong>
                                     </div>
@@ -3205,7 +3391,7 @@ export default function App() {
                 <div className={progViewMode === 'split' ? 'xl:col-span-7 space-y-3' : 'space-y-3'}>
                   <div className="flex items-center justify-between">
                     <h2 className="text-sm font-bold text-slate-900">
-                      Planilla de Aspersión
+                      Planilla de Aspersión (3 Tanques)
                     </h2>
                     <span className="text-[11px] font-mono text-slate-500">
                       {nextOtCode}
@@ -3235,7 +3421,7 @@ export default function App() {
                       Histórico de Órdenes de Trabajo
                     </h1>
                     <p className="text-xs text-slate-500">
-                      Consulta, edición, cambio de estado e impresión de órdenes de aspersión.
+                      Consulta, edición, checklist por tanque, cambio de estado e impresión de órdenes.
                     </p>
                   </div>
 
@@ -3301,9 +3487,8 @@ export default function App() {
                         <th className="py-3 px-4">Fecha Prog.</th>
                         <th className="py-3 px-4">Fecha Aplicación</th>
                         <th className="py-3 px-4">Cuadrilla</th>
-                        <th className="py-3 px-4">Programado por</th>
                         <th className="py-3 px-4">Bloques</th>
-                        <th className="py-3 px-4">Mezcla</th>
+                        <th className="py-3 px-4 text-center">Ejecución</th>
                         <th className="py-3 px-4">Estado</th>
                         <th className="py-3 px-4 text-right">Acciones</th>
                       </tr>
@@ -3312,9 +3497,7 @@ export default function App() {
                       {filteredOrders.map((o) => {
                         const comp = computeOrderMatrix(o, skuMap);
                         const blockNames = comp.blocks.map((b) => b.block).join(', ');
-                        const prodNames = comp.requirements
-                          .map((r) => r.sku?.NOMBRE_PRODUCTO || r.skuId)
-                          .join(', ');
+                        const pct = o.status === 'ATENDIDA' ? (o.executionPercent ?? 100) : null;
                         return (
                           <tr key={o.id} className="hover:bg-slate-50/90">
                             <td className="py-3 px-4 font-mono font-extrabold text-[#15803D]">
@@ -3330,14 +3513,9 @@ export default function App() {
                               </span>
                             </td>
                             <td className="py-3 px-4 font-semibold">{o.crew}</td>
-                            <td className="py-3 px-4 text-slate-700">
-                              {o.responsible || RESPONSIBLE_AGRONOMIST}
-                            </td>
-                            <td className="py-3 px-4 font-bold text-slate-800">
-                              {blockNames}
-                            </td>
-                            <td className="py-3 px-4 max-w-[220px] truncate" title={prodNames}>
-                              {prodNames}
+                            <td className="py-3 px-4 font-bold text-slate-800">{blockNames}</td>
+                            <td className="py-3 px-4 text-center tabular-nums font-bold">
+                              {pct !== null ? `${pct}%` : '—'}
                             </td>
                             <td className="py-3 px-4">
                               <span
@@ -3374,6 +3552,8 @@ export default function App() {
             ) : (
               (() => {
                 const detailComp = computeOrderMatrix(editingOrderDraft, skuMap);
+                const ratio = computeOrderExecutionRatio(editingOrderDraft, detailComp);
+                const pct = Math.round(ratio * 1000) / 10;
                 return (
                   <div className="space-y-4">
                     <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
@@ -3399,15 +3579,13 @@ export default function App() {
                             >
                               {editingOrderDraft.status}
                             </span>
+                            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-800 border border-slate-300">
+                              Ejecución: {pct}%
+                            </span>
                           </div>
                           <p className="text-xs text-slate-500">
                             Programado el <strong>{editingOrderDraft.planningDate}</strong> por{' '}
                             <strong>{editingOrderDraft.responsible || RESPONSIBLE_AGRONOMIST}</strong>
-                            {editingOrderDraft.executedAt && (
-                              <span className="ml-2 text-[#15803D] font-semibold">
-                                · Cierre: {new Date(editingOrderDraft.executedAt).toLocaleString('es-CO')}
-                              </span>
-                            )}
                           </p>
                         </div>
                       </div>
@@ -3431,72 +3609,118 @@ export default function App() {
                       </div>
                     </div>
 
-                    <div className="bg-white border border-slate-200 rounded-xl p-4 grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
-                      <div className="p-2.5 rounded-lg bg-emerald-50/60 border border-emerald-200">
-                        <span className="block text-[10px] font-bold uppercase text-[#15803D] mb-1">
-                          Fecha de Programación
-                        </span>
-                        <div className="font-mono font-bold text-sm text-slate-800">
-                          {editingOrderDraft.planningDate}
+                    <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-3 text-xs">
+                      <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                        <div className="p-2.5 rounded-lg bg-emerald-50/60 border border-emerald-200">
+                          <span className="block text-[10px] font-bold uppercase text-[#15803D] mb-1">
+                            Fecha de Programación
+                          </span>
+                          <div className="font-mono font-bold text-sm text-slate-800">
+                            {editingOrderDraft.planningDate}
+                          </div>
+                        </div>
+
+                        <div className="p-2.5 rounded-lg bg-purple-50/70 border border-purple-200">
+                          <label className="block text-[10px] font-bold uppercase text-[#6B21A8] mb-1">
+                            Fecha de Aplicación
+                          </label>
+                          <input
+                            type="date"
+                            value={editingOrderDraft.applicationDate}
+                            onChange={(e) =>
+                              setEditingOrderDraft({
+                                ...editingOrderDraft,
+                                applicationDate: e.target.value
+                              })
+                            }
+                            className="w-full bg-white border border-purple-300 rounded px-2 py-1 font-semibold"
+                          />
+                        </div>
+
+                        <div className="p-2.5 rounded-lg bg-purple-50/70 border border-purple-200">
+                          <label className="block text-[10px] font-bold uppercase text-[#6B21A8] mb-1">
+                            Cuadrilla Asignada
+                          </label>
+                          <select
+                            value={editingOrderDraft.crew}
+                            onChange={(e) =>
+                              setEditingOrderDraft({ ...editingOrderDraft, crew: e.target.value })
+                            }
+                            className="w-full bg-white border border-purple-300 rounded px-2 py-1 font-semibold"
+                          >
+                            {lists.crews.map((c) => (
+                              <option key={c.id} value={c.name}>
+                                {c.name}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+                          <label className="block text-[10px] font-bold uppercase text-slate-700 mb-1">
+                            Cambiar Estado Operativo
+                          </label>
+                          <select
+                            value={editingOrderDraft.status}
+                            onChange={(e) => handleSaveOrderChanges(e.target.value)}
+                            className="w-full bg-white border border-slate-300 rounded px-2 py-1 font-bold"
+                          >
+                            {lists.statuses
+                              .filter((s) => s.active || s.name === editingOrderDraft.status)
+                              .map((s) => (
+                                <option key={s.id} value={s.name}>
+                                  {s.name}
+                                </option>
+                              ))}
+                          </select>
                         </div>
                       </div>
 
-                      <div className="p-2.5 rounded-lg bg-purple-50/70 border border-purple-200">
-                        <label className="block text-[10px] font-bold uppercase text-[#6B21A8] mb-1">
-                          Fecha de Aplicación
-                        </label>
-                        <input
-                          type="date"
-                          value={editingOrderDraft.applicationDate}
-                          onChange={(e) =>
-                            setEditingOrderDraft({
-                              ...editingOrderDraft,
-                              applicationDate: e.target.value
-                            })
-                          }
-                          className="w-full bg-white border border-purple-300 rounded px-2 py-1 font-semibold"
-                        />
+                      <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-3 space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-bold text-slate-900">
+                            Checklist de Ejecución por Tanque (al cerrar descontará solo lo marcado)
+                          </span>
+                          <span className="text-[11px] font-bold text-[#15803D]">
+                            Porcentaje calculado: {pct}%
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                          {detailComp.blocks.map((b) => {
+                            const checks = editingOrderDraft.tanksExecutedByBlock?.[b.id] || [true, true, true];
+                            const waters = [b.tank1Water, b.tank2Water, b.tank3Water];
+                            return (
+                              <div
+                                key={b.id}
+                                className="bg-white border border-slate-200 rounded-lg p-2.5 flex flex-wrap items-center justify-between gap-2"
+                              >
+                                <span className="font-bold text-slate-800">
+                                  Bloque {b.block} ({b.totalWater} L)
+                                </span>
+                                <div className="flex flex-wrap items-center gap-2">
+                                  {waters.map((w, idx) =>
+                                    w > 0 ? (
+                                      <label
+                                        key={idx}
+                                        className="inline-flex items-center gap-1 px-2 py-1 rounded border border-slate-200 bg-slate-50 cursor-pointer text-[11px]"
+                                      >
+                                        <input
+                                          type="checkbox"
+                                          checked={checks[idx] !== false}
+                                          onChange={() => toggleTankCheck(b.id, idx)}
+                                        />
+                                        <span>T{idx + 1} ({w}L)</span>
+                                      </label>
+                                    ) : null
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
                       </div>
 
-                      <div className="p-2.5 rounded-lg bg-purple-50/70 border border-purple-200">
-                        <label className="block text-[10px] font-bold uppercase text-[#6B21A8] mb-1">
-                          Cuadrilla Asignada
-                        </label>
-                        <select
-                          value={editingOrderDraft.crew}
-                          onChange={(e) =>
-                            setEditingOrderDraft({ ...editingOrderDraft, crew: e.target.value })
-                          }
-                          className="w-full bg-white border border-purple-300 rounded px-2 py-1 font-semibold"
-                        >
-                          {lists.crews.map((c) => (
-                            <option key={c.id} value={c.name}>
-                              {c.name}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
-                        <label className="block text-[10px] font-bold uppercase text-slate-700 mb-1">
-                          Cambiar Estado Operativo
-                        </label>
-                        <select
-                          value={editingOrderDraft.status}
-                          onChange={(e) => handleSaveOrderChanges(e.target.value)}
-                          className="w-full bg-white border border-slate-300 rounded px-2 py-1 font-bold"
-                        >
-                          {lists.statuses
-                            .filter((s) => s.active || s.name === editingOrderDraft.status)
-                            .map((s) => (
-                              <option key={s.id} value={s.name}>
-                                {s.name}
-                              </option>
-                            ))}
-                        </select>
-                      </div>
-
-                      <div className="md:col-span-4">
+                      <div>
                         <label className="block text-[11px] font-bold text-slate-700 mb-1">
                           Observaciones / Bitácora de Ejecución
                         </label>
@@ -3515,7 +3739,7 @@ export default function App() {
                     </div>
 
                     <OrderRequirementsCard
-                      requirements={detailComp.requirements}
+                      requirementsByBlock={detailComp.requirementsByBlock}
                       inventoryBySku={inventoryBySku}
                     />
 
@@ -3534,6 +3758,163 @@ export default function App() {
           </section>
         )}
 
+        {activeTab === 'dashboards' && (
+          <section className="space-y-4">
+            <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div>
+                <h1 className="text-lg font-bold text-slate-900">
+                  Tableros de Consumo (Productos y Agua)
+                </h1>
+                <p className="text-xs text-slate-500">
+                  Comparativo entre lo gastado (OTs atendidas) y lo por gastar (OTs pendientes/pospuestas).
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <select
+                  value={dashWeekFilter}
+                  onChange={(e) => setDashWeekFilter(e.target.value)}
+                  className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white font-semibold"
+                >
+                  <option value="ALL">Todas las semanas</option>
+                  {dashboardData.weeks.map((w) => (
+                    <option key={w} value={w}>
+                      Semana {w}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={dashCrewFilter}
+                  onChange={(e) => setDashCrewFilter(e.target.value)}
+                  className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white font-semibold"
+                >
+                  <option value="ALL">Todas las cuadrillas</option>
+                  {lists.crews.map((c) => (
+                    <option key={c.id} value={c.name}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+              <div className="bg-white border border-slate-200 rounded-xl p-4">
+                <span className="text-slate-500 font-semibold">Agua Gastada (Atendidas)</span>
+                <div className="text-2xl font-extrabold text-[#15803D] tabular-nums mt-1">
+                  {dashboardData.waterSpent.toLocaleString('es-CO')} L
+                </div>
+              </div>
+              <div className="bg-white border border-slate-200 rounded-xl p-4">
+                <span className="text-slate-500 font-semibold">Agua por Gastar (Pend/Posp)</span>
+                <div className="text-2xl font-extrabold text-amber-700 tabular-nums mt-1">
+                  {dashboardData.waterPending.toLocaleString('es-CO')} L
+                </div>
+              </div>
+              <div className="bg-white border border-slate-200 rounded-xl p-4">
+                <span className="text-slate-500 font-semibold">Agua Total Filtrada</span>
+                <div className="text-2xl font-extrabold text-slate-900 tabular-nums mt-1">
+                  {round2(dashboardData.waterSpent + dashboardData.waterPending).toLocaleString('es-CO')} L
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+                <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-800">
+                  Consumo de Agua por Día
+                </div>
+                <table className="w-full text-xs text-left">
+                  <thead className="border-b border-slate-200 text-slate-500">
+                    <tr>
+                      <th className="py-2 px-4">Día</th>
+                      <th className="py-2 px-4 text-right">Gastado (L)</th>
+                      <th className="py-2 px-4 text-right">Por Gastar (L)</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 tabular-nums">
+                    {Object.entries(dashboardData.waterByDay).map(([day, vals]) => (
+                      <tr key={day}>
+                        <td className="py-2 px-4 font-semibold">{day}</td>
+                        <td className="py-2 px-4 text-right text-[#15803D] font-bold">
+                          {vals.spent.toLocaleString('es-CO')}
+                        </td>
+                        <td className="py-2 px-4 text-right text-amber-800 font-semibold">
+                          {vals.pending.toLocaleString('es-CO')}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+                <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-800">
+                  Consumo de Agua por Semana
+                </div>
+                <table className="w-full text-xs text-left">
+                  <thead className="border-b border-slate-200 text-slate-500">
+                    <tr>
+                      <th className="py-2 px-4">Semana</th>
+                      <th className="py-2 px-4 text-right">Gastado (L)</th>
+                      <th className="py-2 px-4 text-right">Por Gastar (L)</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 tabular-nums">
+                    {dashboardData.waterByWeek.map((row) => (
+                      <tr key={row.label}>
+                        <td className="py-2 px-4 font-semibold">{row.label}</td>
+                        <td className="py-2 px-4 text-right text-[#15803D] font-bold">
+                          {row.spent.toLocaleString('es-CO')}
+                        </td>
+                        <td className="py-2 px-4 text-right text-amber-800 font-semibold">
+                          {row.pending.toLocaleString('es-CO')}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto">
+              <div className="px-4 py-3 bg-emerald-50/70 border-b border-emerald-200 text-xs font-bold text-slate-900">
+                Productos: Gastado vs. Por Gastar (Desglose por Bloque)
+              </div>
+              <table className="w-full text-xs text-left whitespace-nowrap">
+                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold">
+                  <tr>
+                    <th className="py-2.5 px-4">Código</th>
+                    <th className="py-2.5 px-4">Producto</th>
+                    <th className="py-2.5 px-4 text-right">Gastado</th>
+                    <th className="py-2.5 px-4 text-right">Por Gastar</th>
+                    <th className="py-2.5 px-4">Desglose por Bloque</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 tabular-nums">
+                  {dashboardData.products.map((p) => {
+                    const blocksDetail = Object.entries(p.byBlock)
+                      .map(([blk, v]) => `${blk}: ${v.spent}/${v.pending}`)
+                      .join(' · ');
+                    return (
+                      <tr key={p.skuId}>
+                        <td className="py-2.5 px-4 font-mono text-slate-600">{p.cod}</td>
+                        <td className="py-2.5 px-4 font-bold text-slate-900">{p.name}</td>
+                        <td className="py-2.5 px-4 text-right text-[#15803D] font-bold">
+                          {p.spent.toLocaleString('es-CO')} {p.um}
+                        </td>
+                        <td className="py-2.5 px-4 text-right text-amber-800 font-semibold">
+                          {p.pending.toLocaleString('es-CO')} {p.um}
+                        </td>
+                        <td className="py-2.5 px-4 text-slate-600 text-[11px]">{blocksDetail}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        )}
+
         {activeTab === 'inventory' && (
           <section className="space-y-4">
             <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -3542,7 +3923,7 @@ export default function App() {
                   Control de Bodega y Kardex
                 </h1>
                 <p className="text-xs text-slate-500">
-                  Balance de entradas, salidas comprometidas en órdenes activas, salidas ejecutadas y saldo disponible.
+                  Balance de entradas, salidas comprometidas, salidas ejecutadas y saldo disponible.
                 </p>
               </div>
 
@@ -3602,9 +3983,10 @@ export default function App() {
                   <tbody className="divide-y divide-slate-100">
                     {skus.map((s) => {
                       const row = inventoryBySku[s.id];
+                      const negative = row.physicalBalance < 0;
                       const belowMin = row.availableBalance < (s.STOCK_MINIMO || 0);
                       return (
-                        <tr key={s.id} className={belowMin ? 'bg-amber-50/40' : 'hover:bg-slate-50'}>
+                        <tr key={s.id} className={negative ? 'bg-rose-50/60' : belowMin ? 'bg-amber-50/40' : 'hover:bg-slate-50'}>
                           <td className="py-3 px-4 font-mono text-slate-600">{s.COD}</td>
                           <td className="py-3 px-4 font-bold text-slate-900">{s.NOMBRE_PRODUCTO}</td>
                           <td className="py-3 px-4 text-center uppercase font-mono">{s.UM}</td>
@@ -3619,7 +4001,7 @@ export default function App() {
                               ? `+${row.netAdjustments.toLocaleString('es-CO')}`
                               : row.netAdjustments.toLocaleString('es-CO')}
                           </td>
-                          <td className="py-3 px-4 text-right tabular-nums font-bold bg-slate-50">
+                          <td className={`py-3 px-4 text-right tabular-nums font-bold ${negative ? 'text-rose-700' : 'bg-slate-50'}`}>
                             {row.physicalBalance.toLocaleString('es-CO')} {s.UM}
                           </td>
                           <td className="py-3 px-4 text-right tabular-nums font-semibold text-amber-800">
@@ -3629,7 +4011,11 @@ export default function App() {
                             {row.availableBalance.toLocaleString('es-CO')} {s.UM}
                           </td>
                           <td className="py-3 px-4 text-center">
-                            {belowMin ? (
+                            {negative ? (
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-300">
+                                Saldo Negativo
+                              </span>
+                            ) : belowMin ? (
                               <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300">
                                 Bajo Mín ({s.STOCK_MINIMO})
                               </span>
@@ -3792,11 +4178,9 @@ export default function App() {
                         <th className="py-2.5 px-3">CULTIVO</th>
                         <th className="py-2.5 px-3">BLANCO BIOLÓGICO</th>
                         <th className="py-2.5 px-3">INGREDIENTE ACTIVO</th>
-                        <th className="py-2.5 px-3">TIPO / GRUPO</th>
                         <th className="py-2.5 px-3 text-right">DOSIS / L</th>
                         <th className="py-2.5 px-3 text-center">CAT. TOX</th>
                         <th className="py-2.5 px-3 text-right">IRES (REI)</th>
-                        <th className="py-2.5 px-3">REGISTRO ICA</th>
                         <th className="py-2.5 px-3 text-right">STOCK MÍN</th>
                         <th className="py-2.5 px-3">ESTADO</th>
                         <th className="py-2.5 px-3 text-right">ACCIONES</th>
@@ -3812,15 +4196,11 @@ export default function App() {
                           <td className="py-2.5 px-3 max-w-[220px] truncate" title={s.INGREDIENTE_ACTIVO}>
                             {s.INGREDIENTE_ACTIVO}
                           </td>
-                          <td className="py-2.5 px-3">
-                            {s.TIPO} · <span className="text-slate-500">{s.GRUPO_QUIMICO}</span>
-                          </td>
                           <td className="py-2.5 px-3 text-right tabular-nums font-bold">
                             {s.DOSIS_CC_O_GR_X_LITRO} {s.UM}
                           </td>
                           <td className="py-2.5 px-3 text-center font-semibold">{s.CATEGORIA}</td>
                           <td className="py-2.5 px-3 text-right tabular-nums">{s.IRES_REENTRADA} h</td>
-                          <td className="py-2.5 px-3 font-mono">{s.REGISTRO_ICA}</td>
                           <td className="py-2.5 px-3 text-right tabular-nums">
                             {s.STOCK_MINIMO} {s.UM}
                           </td>
@@ -3838,7 +4218,7 @@ export default function App() {
                               <button
                                 onClick={() => setSkuEditor({ mode: 'edit', data: { ...s } })}
                                 className="p-1.5 rounded border border-slate-200 hover:bg-slate-100 text-slate-700 cursor-pointer"
-                                title="Editar los 20 campos del SKU"
+                                title="Editar SKU"
                               >
                                 <Pencil className="w-3.5 h-3.5" />
                               </button>
@@ -4019,7 +4399,7 @@ export default function App() {
                   Control de Reentrada (REI)
                 </h1>
                 <p className="text-xs text-slate-500">
-                  Estado de habilitación sanitaria por bloque según horas de reentrada de las aplicaciones ejecutadas.
+                  Aviso preventivo por bloque (no bloquea la programación ni asignación de órdenes).
                 </p>
               </div>
               <div className="text-xs text-slate-600 flex items-center gap-2">
@@ -4042,7 +4422,7 @@ export default function App() {
                 <div
                   key={r.blockCode}
                   className={`rounded-xl border p-4 space-y-2.5 bg-white ${
-                    r.locked ? 'border-rose-300 ring-1 ring-rose-200' : 'border-slate-200'
+                    r.locked ? 'border-amber-300 ring-1 ring-amber-200' : 'border-slate-200'
                   }`}
                 >
                   <div className="flex items-center justify-between">
@@ -4052,11 +4432,11 @@ export default function App() {
                     <span
                       className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
                         r.locked
-                          ? 'bg-rose-100 text-rose-800 border border-rose-300'
+                          ? 'bg-amber-100 text-amber-900 border border-amber-300'
                           : 'bg-emerald-50 text-[#15803D] border border-emerald-200'
                       }`}
                     >
-                      {r.locked ? `RESTRINGIDO · ${r.remainingHours}h` : 'HABILITADO'}
+                      {r.locked ? `AVISO · ${r.remainingHours}h` : 'HABILITADO'}
                     </span>
                   </div>
 
@@ -4073,12 +4453,8 @@ export default function App() {
                         <strong>{r.restrictiveProduct}</strong> ({r.iresHours}h)
                       </div>
                       <div>
-                        <span className="text-slate-500">Aplicación:</span>{' '}
-                        <span>{new Date(r.executedAt).toLocaleString('es-CO')}</span>
-                      </div>
-                      <div>
                         <span className="text-slate-500">Reentrada permitida:</span>{' '}
-                        <strong className={r.locked ? 'text-rose-700' : 'text-[#15803D]'}>
+                        <strong className={r.locked ? 'text-amber-800' : 'text-[#15803D]'}>
                           {new Date(r.allowedEntryAt).toLocaleString('es-CO')}
                         </strong>
                       </div>
@@ -4095,7 +4471,7 @@ export default function App() {
         )}
       </main>
 
-      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 h-16 bg-white border-t border-slate-200 grid grid-cols-5">
+      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 h-16 bg-white border-t border-slate-200 grid grid-cols-6">
         {NAV_TABS.map((t) => {
           const Icon = t.icon;
           const active = activeTab === t.id;
@@ -4106,14 +4482,14 @@ export default function App() {
                 setActiveTab(t.id);
                 if (t.id !== 'history') setDetailOrderId(null);
               }}
-              className={`relative flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold cursor-pointer ${
+              className={`relative flex flex-col items-center justify-center gap-0.5 text-[9px] font-semibold cursor-pointer ${
                 active ? 'text-[#15803D] font-bold' : 'text-slate-500'
               }`}
             >
               <Icon className="w-4 h-4" />
-              <span className="truncate max-w-[68px]">{t.label}</span>
+              <span className="truncate max-w-[54px]">{t.label}</span>
               {t.badge > 0 && (
-                <span className="absolute top-1.5 right-3 w-4 h-4 rounded-full bg-rose-600 text-white text-[9px] flex items-center justify-center font-bold">
+                <span className="absolute top-1.5 right-2 w-3.5 h-3.5 rounded-full bg-amber-600 text-white text-[8px] flex items-center justify-center font-bold">
                   {t.badge}
                 </span>
               )}
@@ -4170,9 +4546,8 @@ export default function App() {
               </div>
 
               <OrderRequirementsCard
-                requirements={draftComputed.requirements}
+                requirementsByBlock={draftComputed.requirementsByBlock}
                 inventoryBySku={inventoryBySku}
-                compact
               />
             </div>
 
@@ -4420,7 +4795,7 @@ export default function App() {
             <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
               <h2 className="text-sm font-extrabold text-slate-900">
                 {skuEditor.mode === 'create'
-                  ? 'Crear Nuevo SKU Fitosanitario (20 Atributos)'
+                  ? 'Crear Nuevo SKU Fitosanitario'
                   : `Editar SKU · ${skuEditor.data.COD}`}
               </h2>
               <button type="button" onClick={() => setSkuEditor(null)} className="cursor-pointer">
@@ -4430,21 +4805,15 @@ export default function App() {
 
             <div className="p-5 overflow-y-auto grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
               {[
-                ['CULTIVO', '1. CULTIVO'],
-                ['COD', '2. COD (Código Único)'],
-                ['NOMBRE_PRODUCTO', '3. NOMBRE PRODUCTO'],
-                ['BLANCO_BIOLOGICO', '4. BLANCO BIOLÓGICO'],
-                ['INGREDIENTE_ACTIVO', '5. INGREDIENTE ACTIVO'],
-                ['GRUPO_QUIMICO', '6. GRUPO QUÍMICO'],
-                ['MOVIMIENTO_EN_PLANTA', '7. MOVIMIENTO EN PLANTA'],
-                ['VIA_DE_INGRESO', '8. VÍA DE INGRESO'],
-                ['MECANISMO_ACCION', '9. MECANISMO ACCIÓN'],
-                ['MODO_DE_ACCION', '10. MODO DE ACCIÓN'],
-                ['TIPO', '11. TIPO'],
-                ['CATEGORIA', '14. CATEGORÍA TOXICOLÓGICA'],
-                ['PRESENTACION', '16. PRESENTACIÓN'],
-                ['CASA_COMERCIAL', '17. CASA COMERCIAL'],
-                ['REGISTRO_ICA', '18. REGISTRO ICA']
+                ['CULTIVO', 'CULTIVO'],
+                ['COD', 'COD (Código Único)'],
+                ['NOMBRE_PRODUCTO', 'NOMBRE PRODUCTO'],
+                ['BLANCO_BIOLOGICO', 'BLANCO BIOLÓGICO'],
+                ['INGREDIENTE_ACTIVO', 'INGREDIENTE ACTIVO'],
+                ['GRUPO_QUIMICO', 'GRUPO QUÍMICO'],
+                ['TIPO', 'TIPO'],
+                ['CATEGORIA', 'CATEGORÍA TOXICOLÓGICA'],
+                ['REGISTRO_ICA', 'REGISTRO ICA']
               ].map(([key, label]) => (
                 <div key={key} className={key === 'INGREDIENTE_ACTIVO' ? 'sm:col-span-2' : ''}>
                   <label className="block text-[11px] font-semibold text-slate-600 mb-1">
@@ -4465,7 +4834,7 @@ export default function App() {
 
               <div>
                 <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                  12. DOSIS CC O GR X LITRO
+                  DOSIS CC O GR X LITRO
                 </label>
                 <input
                   type="number"
@@ -4483,25 +4852,7 @@ export default function App() {
 
               <div>
                 <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                  13. COSTO DOSIS ($)
-                </label>
-                <input
-                  type="number"
-                  step="0.01"
-                  value={skuEditor.data.COSTO_DOSIS}
-                  onChange={(e) =>
-                    setSkuEditor({
-                      ...skuEditor,
-                      data: { ...skuEditor.data, COSTO_DOSIS: e.target.value }
-                    })
-                  }
-                  className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 tabular-nums"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                  15. IRES (REENTRADA HORAS)
+                  IRES (REENTRADA HORAS)
                 </label>
                 <input
                   type="number"
@@ -4519,7 +4870,7 @@ export default function App() {
 
               <div>
                 <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                  19. UM (cc o gr)
+                  UM (cc o gr)
                 </label>
                 <select
                   value={skuEditor.data.UM}
@@ -4535,7 +4886,7 @@ export default function App() {
 
               <div>
                 <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                  20. STOCK MÍNIMO BODEGA
+                  STOCK MÍNIMO BODEGA
                 </label>
                 <input
                   type="number"
@@ -4583,7 +4934,7 @@ export default function App() {
             </h2>
             <p className="text-slate-600">
               {isSkuUsed(skuDeleteTarget.id)
-                ? `El producto "${skuDeleteTarget.NOMBRE_PRODUCTO}" ya está referenciado en Órdenes de Trabajo o movimientos Kardex. Para proteger la trazabilidad no se borra, solo cambia su estado activo/archivado.`
+                ? `El producto "${skuDeleteTarget.NOMBRE_PRODUCTO}" ya está referenciado en Órdenes de Trabajo o movimientos Kardex.`
                 : `¿Confirmas eliminar permanentemente "${skuDeleteTarget.NOMBRE_PRODUCTO}"?`}
             </p>
             <div className="flex justify-end gap-2">
@@ -4643,9 +4994,6 @@ export default function App() {
 
               <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
                 <div className="font-bold text-slate-900">2. Respaldo y Restauración JSON</div>
-                <p className="text-slate-600">
-                  Descarga una copia completa de catálogos, órdenes de trabajo y movimientos de bodega o restaura un archivo previo.
-                </p>
                 <div className="flex flex-wrap gap-2">
                   <button
                     onClick={handleExportBackup}
@@ -4670,7 +5018,7 @@ export default function App() {
 
               <div className="space-y-2.5">
                 <div className="font-bold text-slate-900">
-                  3. Parámetros de Proyecto Supabase (Variables para Vercel)
+                  3. Parámetros de Proyecto Supabase
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
