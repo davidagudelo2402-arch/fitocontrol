@@ -1226,29 +1226,33 @@ function FieldMatrixSheet({
 
       <div className={forPrint ? 'w-full overflow-visible' : 'overflow-x-auto'}>
         <table
-          className={`w-full border-collapse border border-slate-800 ${
-            forPrint ? 'text-[8px] leading-tight table-fixed' : 'text-[11px]'
+          className={`w-full border-collapse border border-slate-900 ${
+            forPrint ? 'text-[7.5px] leading-tight table-fixed' : 'text-[11px]'
           }`}
         >
           <thead>
             <tr
-              className={`uppercase font-bold text-white ${
-                forPrint ? 'text-[7px]' : 'text-[10px]'
+              className={`uppercase font-extrabold text-slate-950 ${
+                forPrint ? 'text-[6.8px]' : 'text-[10px]'
               }`}
             >
-              <th className="border border-slate-800 bg-sky-600 px-1 py-1.5 text-center">Bloque</th>
-              <th className="border border-slate-800 bg-sky-600 px-1 py-1.5 text-center">Camas</th>
-              <th className="border border-slate-800 bg-sky-600 px-1 py-1.5 text-left">Producto</th>
-              <th className="border border-slate-800 bg-sky-600 px-1 py-1.5 text-center">Cat.</th>
-              <th className="border border-slate-800 bg-red-600 px-1 py-1.5 text-right">Pesada 1</th>
-              <th className="border border-slate-800 bg-sky-500 px-1 py-1.5 text-right">TANQUE 1</th>
-              <th className="border border-slate-800 bg-red-600 px-1 py-1.5 text-right">Pesada 2</th>
-              <th className="border border-slate-800 bg-sky-500 px-1 py-1.5 text-right">TANQUE 2</th>
-              <th className="border border-slate-800 bg-red-600 px-1 py-1.5 text-right">Pesada 3</th>
-              <th className="border border-slate-800 bg-sky-500 px-1 py-1.5 text-right">TANQUE 3</th>
-              <th className="border border-slate-800 bg-emerald-700 px-1 py-1.5 text-right">Total Prod.</th>
-              <th className="border border-slate-800 bg-slate-800 px-1 py-1.5 text-right">Total Litros</th>
-              <th className="border border-slate-800 bg-slate-700 px-1 py-1.5 text-center">REI</th>
+              <th className="border border-slate-900 bg-sky-200 px-1 py-1.5 text-center">Sem</th>
+              <th className="border border-slate-900 bg-sky-200 px-1 py-1.5 text-center">Día</th>
+              <th className="border border-slate-900 bg-yellow-300 px-1 py-1.5 text-center">Bloque</th>
+              <th className="border border-slate-900 bg-sky-100 px-1 py-1.5 text-center">Camas</th>
+              <th className="border border-slate-900 bg-sky-100 px-1 py-1.5 text-left">Naves</th>
+              <th className="border border-slate-900 bg-sky-100 px-1 py-1.5 text-left">Implemento / Forma</th>
+              <th className="border border-slate-900 bg-sky-100 px-1 py-1.5 text-left">Producto</th>
+              <th className="border border-slate-900 bg-sky-100 px-1 py-1.5 text-right">Dosis/L</th>
+              <th className="border border-slate-900 bg-red-600 text-white px-1 py-1.5 text-right">Pesada 1</th>
+              <th className="border border-slate-900 bg-sky-500 text-white px-1 py-1.5 text-right">TANQUE 1</th>
+              <th className="border border-slate-900 bg-red-600 text-white px-1 py-1.5 text-right">Pesada 2</th>
+              <th className="border border-slate-900 bg-sky-500 text-white px-1 py-1.5 text-right">TANQUE 2</th>
+              <th className="border border-slate-900 bg-red-600 text-white px-1 py-1.5 text-right">Pesada 3</th>
+              <th className="border border-slate-900 bg-sky-500 text-white px-1 py-1.5 text-right">TANQUE 3</th>
+              <th className="border border-slate-900 bg-emerald-200 px-1 py-1.5 text-right">Total Prod.</th>
+              <th className="border border-slate-900 bg-slate-200 px-1 py-1.5 text-right">Total Litros</th>
+              <th className="border border-slate-900 bg-slate-100 px-1 py-1.5 text-center">REI</th>
             </tr>
           </thead>
           <tbody>
@@ -1256,16 +1260,20 @@ function FieldMatrixSheet({
               const rowSpan = Math.max(1, b.computedItems.length);
               if (b.computedItems.length === 0) {
                 return (
-                  <tr key={b.id} className="border-t-2 border-slate-800">
-                    <td className="border border-slate-700 px-1.5 py-1.5 text-center font-bold">{b.block || '—'}</td>
-                    <td className="border border-slate-700 px-1.5 py-1.5 text-center tabular-nums">{b.beds || '—'}</td>
-                    <td colSpan={9} className="border border-slate-700 px-2 py-1.5 text-center text-slate-400">
+                  <tr key={b.id} className="border-t-2 border-slate-900">
+                    <td className="border border-slate-800 px-1 py-1.5 text-center font-bold">{meta.week}</td>
+                    <td className="border border-slate-800 px-1 py-1.5 text-center font-semibold">{meta.dayName}</td>
+                    <td className="border border-slate-800 px-1 py-1.5 text-center font-extrabold bg-yellow-100">{b.block || '—'}</td>
+                    <td className="border border-slate-800 px-1 py-1.5 text-center tabular-nums">{b.beds || '—'}</td>
+                    <td className="border border-slate-800 px-1 py-1.5">{b.bays || '—'}</td>
+                    <td className="border border-slate-800 px-1 py-1.5">{b.implement || '—'}</td>
+                    <td colSpan={9} className="border border-slate-800 px-2 py-1.5 text-center text-slate-400">
                       Pendiente seleccionar productos
                     </td>
-                    <td className="border border-slate-700 px-1.5 py-1.5 text-right tabular-nums font-bold">
+                    <td className="border border-slate-800 px-1 py-1.5 text-right tabular-nums font-bold">
                       {b.totalWater.toLocaleString('es-CO')}
                     </td>
-                    <td className="border border-slate-700 px-1.5 py-1.5 text-center">—</td>
+                    <td className="border border-slate-800 px-1 py-1.5 text-center">—</td>
                   </tr>
                 );
               }
@@ -1273,66 +1281,90 @@ function FieldMatrixSheet({
               return b.computedItems.map((it, idx) => (
                 <tr
                   key={`${b.id}-${it.skuId}-${idx}`}
-                  className={idx === 0 ? 'border-t-2 border-slate-800' : 'border-t border-slate-300'}
+                  className={idx === 0 ? 'border-t-2 border-slate-900' : 'border-t border-slate-400'}
                 >
                   {idx === 0 && (
                     <>
                       <td
                         rowSpan={rowSpan}
-                        className="border border-slate-700 px-1 py-1 text-center font-extrabold align-top bg-slate-50"
+                        className="border border-slate-800 px-1 py-1 text-center font-bold align-top bg-slate-50"
                       >
-                        <div>{b.block}</div>
-                        <div className="text-[7px] font-normal text-slate-500">{meta.dayName}</div>
+                        {meta.week}
                       </td>
                       <td
                         rowSpan={rowSpan}
-                        className="border border-slate-700 px-1 py-1 text-center tabular-nums font-semibold align-top"
+                        className="border border-slate-800 px-1 py-1 text-center font-semibold align-top bg-slate-50"
+                      >
+                        {meta.dayName}
+                      </td>
+                      <td
+                        rowSpan={rowSpan}
+                        className="border border-slate-800 px-1 py-1 text-center font-extrabold align-top bg-yellow-100"
+                      >
+                        {b.block}
+                      </td>
+                      <td
+                        rowSpan={rowSpan}
+                        className="border border-slate-800 px-1 py-1 text-center tabular-nums font-semibold align-top"
                       >
                         {b.beds}
                       </td>
+                      <td
+                        rowSpan={rowSpan}
+                        className="border border-slate-800 px-1 py-1 align-top break-words"
+                      >
+                        {b.bays || '—'}
+                      </td>
+                      <td
+                        rowSpan={rowSpan}
+                        className="border border-slate-800 px-1 py-1 align-top break-words"
+                      >
+                        <div className="font-semibold">{b.implement || '—'}</div>
+                        <div className="text-[7px] text-slate-600">{b.applicationForm || ''}</div>
+                      </td>
                     </>
                   )}
-                  <td className="border border-slate-600 px-1 py-1 font-bold text-slate-900 break-words">
+                  <td className="border border-slate-700 px-1 py-1 font-bold text-slate-900 break-words">
                     {it.sku?.NOMBRE_PRODUCTO || it.skuId}
                     <span className="block text-[7px] font-normal text-slate-500">
-                      Dosis: {it.dose} {it.sku?.UM || 'cc'}/L
+                      {it.sku?.BLANCO_BIOLOGICO || ''} · Cat. {it.sku?.CATEGORIA || 'NA'}
                     </span>
                   </td>
-                  <td className="border border-slate-600 px-1 py-1 text-center font-semibold">
-                    {it.sku?.CATEGORIA || 'NA'}
+                  <td className="border border-slate-700 px-1 py-1 text-right tabular-nums font-semibold">
+                    {it.dose}
                   </td>
-                  <td className="border border-slate-600 px-1 py-1 text-right tabular-nums font-semibold text-red-700">
+                  <td className="border border-slate-700 px-1 py-1 text-right tabular-nums font-bold text-red-700 bg-red-50/40">
                     {it.qtyTank1 > 0 ? it.qtyTank1.toLocaleString('es-CO') : ''}
                   </td>
-                  <td className="border border-slate-600 px-1 py-1 text-right tabular-nums font-bold text-sky-900 bg-sky-50/40">
+                  <td className="border border-slate-700 px-1 py-1 text-right tabular-nums font-bold text-sky-900 bg-sky-50/60">
                     {b.tank1Water > 0 ? b.tank1Water.toLocaleString('es-CO') : ''}
                   </td>
-                  <td className="border border-slate-600 px-1 py-1 text-right tabular-nums font-semibold text-red-700">
+                  <td className="border border-slate-700 px-1 py-1 text-right tabular-nums font-bold text-red-700 bg-red-50/40">
                     {it.qtyTank2 > 0 ? it.qtyTank2.toLocaleString('es-CO') : ''}
                   </td>
-                  <td className="border border-slate-600 px-1 py-1 text-right tabular-nums font-bold text-sky-900 bg-sky-50/40">
+                  <td className="border border-slate-700 px-1 py-1 text-right tabular-nums font-bold text-sky-900 bg-sky-50/60">
                     {b.tank2Water > 0 ? b.tank2Water.toLocaleString('es-CO') : ''}
                   </td>
-                  <td className="border border-slate-600 px-1 py-1 text-right tabular-nums font-semibold text-red-700">
+                  <td className="border border-slate-700 px-1 py-1 text-right tabular-nums font-bold text-red-700 bg-red-50/40">
                     {it.qtyTank3 > 0 ? it.qtyTank3.toLocaleString('es-CO') : ''}
                   </td>
-                  <td className="border border-slate-600 px-1 py-1 text-right tabular-nums font-bold text-sky-900 bg-sky-50/40">
+                  <td className="border border-slate-700 px-1 py-1 text-right tabular-nums font-bold text-sky-900 bg-sky-50/60">
                     {b.tank3Water > 0 ? b.tank3Water.toLocaleString('es-CO') : ''}
                   </td>
-                  <td className="border border-slate-600 px-1 py-1 text-right tabular-nums font-extrabold bg-emerald-50/60">
+                  <td className="border border-slate-700 px-1 py-1 text-right tabular-nums font-extrabold bg-emerald-50/80">
                     {it.totalQty.toLocaleString('es-CO')} {it.sku?.UM || 'cc'}
                   </td>
                   {idx === 0 && (
                     <>
                       <td
                         rowSpan={rowSpan}
-                        className="border border-slate-700 px-1 py-1 text-right tabular-nums font-extrabold align-top bg-slate-50"
+                        className="border border-slate-800 px-1 py-1 text-right tabular-nums font-extrabold align-top bg-slate-100"
                       >
                         {b.totalWater.toLocaleString('es-CO')}
                       </td>
                       <td
                         rowSpan={rowSpan}
-                        className="border border-slate-700 px-1 py-1 text-center tabular-nums align-top"
+                        className="border border-slate-800 px-1 py-1 text-center tabular-nums align-top"
                       >
                         {it.sku?.IRES_REENTRADA ?? 0}h
                       </td>
