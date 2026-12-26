@@ -849,9 +849,16 @@ function computeBlockMatrix(blockItem, skuMap) {
           ? it.doseOverride
           : sku?.DOSIS_CC_O_GR_X_LITRO || 0
       );
-      const qtyTank1 = round2(tank1Water * dose);
-      const qtyTank2 = round2(tank2Water * dose);
-      const qtyTank3 = round2(tank3Water * dose);
+      // Si existe una pesada manual guardada, se respeta; de lo contrario se calcula por defecto.
+      const qtyTank1 = it.qtyTank1Manual !== undefined && it.qtyTank1Manual !== null && it.qtyTank1Manual !== ''
+        ? Math.max(0, Number(it.qtyTank1Manual) || 0)
+        : round2(tank1Water * dose);
+      const qtyTank2 = it.qtyTank2Manual !== undefined && it.qtyTank2Manual !== null && it.qtyTank2Manual !== ''
+        ? Math.max(0, Number(it.qtyTank2Manual) || 0)
+        : round2(tank2Water * dose);
+      const qtyTank3 = it.qtyTank3Manual !== undefined && it.qtyTank3Manual !== null && it.qtyTank3Manual !== ''
+        ? Math.max(0, Number(it.qtyTank3Manual) || 0)
+        : round2(tank3Water * dose);
       const totalQty = round2(qtyTank1 + qtyTank2 + qtyTank3);
       return {
         ...it,
@@ -1460,6 +1467,8 @@ export default function App() {
   // Filtros de Tableros (sin exportación a Excel)
   const [dashWeekFilter, setDashWeekFilter] = useState('ALL');
   const [dashCrewFilter, setDashCrewFilter] = useState('ALL');
+  const [dashDateFrom, setDashDateFrom] = useState('');
+  const [dashDateTo, setDashDateTo] = useState('');
 
   const [invSubTab, setInvSubTab] = useState('summary');
   const [entryModalOpen, setEntryModalOpen] = useState(false);
@@ -1979,6 +1988,7 @@ export default function App() {
       items: (b.items || [])
         .filter((it) => Boolean(it.skuId))
         .map((it) => ({
+          ...it,
           skuId: it.skuId,
           doseOverride: Number(it.doseOverride) || 0
         }))
@@ -2495,6 +2505,8 @@ export default function App() {
       weeksSet.add(String(meta.week));
       if (dashCrewFilter !== 'ALL' && o.crew !== dashCrewFilter) return false;
       if (dashWeekFilter !== 'ALL' && String(meta.week) !== String(dashWeekFilter)) return false;
+      if (dashDateFrom && o.applicationDate < dashDateFrom) return false;
+      if (dashDateTo && o.applicationDate > dashDateTo) return false;
       return true;
     });
 
@@ -2581,7 +2593,7 @@ export default function App() {
       waterByWeek: Object.values(waterByWeek).sort((a, b) => a.week - b.week),
       products: Object.values(productsSummary).sort((a, b) => a.name.localeCompare(b.name))
     };
-  }, [orders, skuMap, dashWeekFilter, dashCrewFilter]);
+  }, [orders, skuMap, dashWeekFilter, dashCrewFilter, dashDateFrom, dashDateTo]);
 
   // ==========================================================================
   // FILTROS Y DERIVADOS DE INTERFAZ
@@ -3388,23 +3400,39 @@ export default function App() {
                                 </div>
 
                                 {selectedSku && (
-                                  <div className="grid grid-cols-4 gap-1.5 bg-emerald-50/90 border border-emerald-200 rounded p-2 text-[10px] tabular-nums">
-                                    <div>
-                                      <span className="text-slate-500 block">Pesada 1</span>
-                                      <strong>{qtyT1} {selectedSku.UM}</strong>
-                                    </div>
-                                    <div>
-                                      <span className="text-slate-500 block">Pesada 2</span>
-                                      <strong>{qtyT2} {selectedSku.UM}</strong>
-                                    </div>
-                                    <div>
-                                      <span className="text-slate-500 block">Pesada 3</span>
-                                      <strong>{qtyT3} {selectedSku.UM}</strong>
-                                    </div>
-                                    <div className="text-right">
+                                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-emerald-50/90 border border-emerald-200 rounded p-2 text-[10px] tabular-nums">
+                                    {[1, 2, 3].map((tankNo) => {
+                                      const field = `qtyTank${tankNo}Manual`;
+                                      const calculated = [qtyT1, qtyT2, qtyT3][tankNo - 1];
+                                      return (
+                                        <label key={tankNo} className="block">
+                                          <span className="text-slate-600 font-bold block mb-1">Pesada {tankNo} ({selectedSku.UM})</span>
+                                          <input
+                                            type="number"
+                                            min="0"
+                                            step="0.01"
+                                            value={rawItem[field] ?? calculated}
+                                            onChange={(e) => {
+                                              const nextItems = [...rawDraftBlock.items];
+                                              nextItems[idx] = {
+                                                ...nextItems[idx],
+                                                [field]: e.target.value === '' ? null : Number(e.target.value)
+                                              };
+                                              updateDraftBlock(b.id, { items: nextItems });
+                                            }}
+                                            className="w-full bg-white border border-emerald-300 rounded px-2 py-1 font-bold"
+                                          />
+                                        </label>
+                                      );
+                                    })}
+                                    <div className="text-right self-end">
                                       <span className="text-slate-500 block">Total</span>
                                       <strong className="text-[#15803D] font-extrabold">
-                                        {totalProd.toLocaleString('es-CO')} {selectedSku.UM}
+                                        {round2(
+                                          Number(rawItem.qtyTank1Manual ?? qtyT1) +
+                                          Number(rawItem.qtyTank2Manual ?? qtyT2) +
+                                          Number(rawItem.qtyTank3Manual ?? qtyT3)
+                                        ).toLocaleString('es-CO')} {selectedSku.UM}
                                       </strong>
                                     </div>
                                   </div>
@@ -3770,6 +3798,58 @@ export default function App() {
                       </div>
                     </div>
 
+                    <div className="bg-white border border-emerald-200 rounded-xl p-4 space-y-3">
+                      <div>
+                        <h3 className="text-sm font-bold text-slate-900">Pesadas por tanque</h3>
+                        <p className="text-[11px] text-slate-500">Los valores se calculan automáticamente; puedes ajustarlos y guardar los cambios de la OT.</p>
+                      </div>
+                      {detailComp.blocks.map((block) => (
+                        <div key={block.id} className="border border-slate-200 rounded-lg p-3 space-y-2">
+                          <div className="font-bold text-xs text-slate-800">Bloque {block.block}</div>
+                          {block.computedItems.map((item, itemIndex) => {
+                            const sourceBlock = editingOrderDraft.blocks.find((b) => b.id === block.id);
+                            const sourceIndex = (sourceBlock?.items || []).findIndex((it, idx) =>
+                              Boolean(it.skuId) && (sourceBlock.items.slice(0, idx + 1).filter((entry) => Boolean(entry.skuId)).length - 1) === itemIndex
+                            );
+                            const sourceItem = sourceIndex >= 0 ? sourceBlock.items[sourceIndex] : {};
+                            const values = [item.qtyTank1, item.qtyTank2, item.qtyTank3];
+                            return (
+                              <div key={`${block.id}-${item.skuId}-${itemIndex}`} className="grid grid-cols-1 sm:grid-cols-4 gap-2 items-end">
+                                <div className="sm:col-span-1 text-[11px] font-semibold">{item.sku?.NOMBRE_PRODUCTO || item.skuId}</div>
+                                {[1, 2, 3].map((tankNo) => {
+                                  const field = `qtyTank${tankNo}Manual`;
+                                  return (
+                                    <label key={tankNo} className="text-[10px] font-bold text-slate-600">
+                                      Pesada {tankNo} ({item.sku?.UM || 'cc/gr'})
+                                      <input
+                                        type="number"
+                                        min="0"
+                                        step="0.01"
+                                        value={sourceItem[field] ?? values[tankNo - 1]}
+                                        onChange={(e) => {
+                                          setEditingOrderDraft((prev) => ({
+                                            ...prev,
+                                            blocks: prev.blocks.map((b) => b.id !== block.id ? b : {
+                                              ...b,
+                                              items: (b.items || []).map((it, idx) => idx !== sourceIndex ? it : {
+                                                ...it,
+                                                [field]: e.target.value === '' ? null : Number(e.target.value)
+                                              })
+                                            })
+                                          }));
+                                        }}
+                                        className="mt-1 w-full border border-emerald-300 rounded px-2 py-1.5 text-xs font-bold"
+                                      />
+                                    </label>
+                                  );
+                                })}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      ))}
+                    </div>
+
                     <OrderRequirementsCard
                       requirementsByBlock={detailComp.requirementsByBlock}
                       inventoryBySku={inventoryBySku}
@@ -3802,6 +3882,34 @@ export default function App() {
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2 text-xs">
+                <label className="flex items-center gap-1.5 text-slate-600 font-semibold">
+                  Desde
+                  <input
+                    type="date"
+                    value={dashDateFrom}
+                    max={dashDateTo || undefined}
+                    onChange={(e) => setDashDateFrom(e.target.value)}
+                    className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white font-normal"
+                  />
+                </label>
+                <label className="flex items-center gap-1.5 text-slate-600 font-semibold">
+                  Hasta
+                  <input
+                    type="date"
+                    value={dashDateTo}
+                    min={dashDateFrom || undefined}
+                    onChange={(e) => setDashDateTo(e.target.value)}
+                    className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white font-normal"
+                  />
+                </label>
+                {(dashDateFrom || dashDateTo) && (
+                  <button
+                    onClick={() => { setDashDateFrom(''); setDashDateTo(''); }}
+                    className="px-2 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50"
+                  >
+                    Limpiar fechas
+                  </button>
+                )}
                 <select
                   value={dashWeekFilter}
                   onChange={(e) => setDashWeekFilter(e.target.value)}
