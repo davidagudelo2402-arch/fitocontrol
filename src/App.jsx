@@ -1120,7 +1120,7 @@ function OrderRequirementsCard({
 
   return (
     <div
-      className={`rounded-xl border ${
+      className={`rounded-xl border ${forPrint?'fc-requirements-sheet':''} ${
         forPrint
           ? 'border-slate-800 bg-white p-3'
           : 'border-emerald-300 bg-white shadow-xs overflow-hidden'
@@ -1218,7 +1218,7 @@ function OrderRequirementsCard({
       </div>
 
       {forPrint && (
-        <div className="grid grid-cols-3 gap-6 pt-6 mt-3 border-t border-slate-400 text-[11px] text-slate-800">
+        <div className="fc-print-signatures grid grid-cols-3 gap-6 pt-6 mt-3 border-t border-slate-400 text-[11px] text-slate-800">
           <div className="text-center">
             <div className="border-b border-slate-700 h-6 mb-1" />
             <span className="font-bold block">Programado y Autorizado por:</span>
@@ -1254,15 +1254,15 @@ function FieldMatrixSheet({
 
   return (
     <div
-      className={`text-center bg-white ${
+      className={`text-center bg-white ${forPrint?'fc-matrix-sheet':''} ${
         forPrint
           ? 'w-full max-w-none border-2 border-slate-900 p-2 text-slate-950 overflow-visible print:w-full'
           : 'border border-slate-300 rounded-xl p-4 shadow-xs overflow-x-auto'
       }`}
     >
-      <div className={`border-2 border-slate-800 ${forPrint ? 'mb-2' : 'mb-3'}`}>
-        <div className="grid grid-cols-12 divide-x divide-slate-800 text-xs">
-          <div className="col-span-12 md:col-span-8 p-2 flex flex-col justify-center items-center text-center bg-emerald-50/50">
+      <div className={`border-2 border-slate-800 ${forPrint ? 'fc-matrix-header mb-2' : 'mb-3'}`}>
+        <div className="fc-matrix-header-grid grid grid-cols-12 divide-x divide-slate-800 text-xs">
+          <div className="fc-matrix-title col-span-12 md:col-span-8 p-2 flex flex-col justify-center items-center text-center bg-emerald-50/50">
             <div className="text-xs sm:text-sm font-extrabold tracking-wide text-slate-900 uppercase">
               PROGRAMA DE CONTROL DE ASPERSIÓN SEMANAL
             </div>
@@ -1270,7 +1270,7 @@ function FieldMatrixSheet({
               {farmName}
             </div>
           </div>
-          <div className="col-span-12 md:col-span-4 grid grid-cols-2 divide-x divide-y divide-slate-800 text-[10px]">
+          <div className="fc-matrix-meta col-span-12 md:col-span-4 grid grid-cols-2 divide-x divide-y divide-slate-800 text-[10px]">
             <div className="p-1">
               <span className="text-slate-500 block text-[8px] uppercase font-semibold">ORDEN</span>
               <strong className="font-mono text-xs">{otLabel || 'NUEVA OT'}</strong>
@@ -1291,7 +1291,7 @@ function FieldMatrixSheet({
             </div>
           </div>
         </div>
-        <div className="border-t border-slate-800 px-2.5 py-1 bg-slate-50 flex flex-wrap items-center justify-between gap-2 text-[10px]">
+        <div className="fc-matrix-info border-t border-slate-800 px-2.5 py-1 bg-slate-50 flex flex-wrap items-center justify-between gap-2 text-[10px]">
           <div>
             <strong>DÍA / FECHA APLICACIÓN:</strong>{' '}
             {order.applicationDate ? `${meta.dayName} (${order.applicationDate})` : '—'}
@@ -1309,13 +1309,14 @@ function FieldMatrixSheet({
       <div className={forPrint ? 'w-full overflow-visible' : 'overflow-x-auto'}>
         <table
           className={`w-full border-collapse border border-slate-900 ${
-            forPrint ? 'text-[7.5px] leading-tight table-fixed' : 'text-[11px]'
+            forPrint ? 'fc-matrix-table text-[10px] leading-tight table-fixed' : 'text-[11px]'
           }`}
         >
+          {forPrint&&<colgroup>{[3.2,5.1,4.1,4.1,7,10.5,14,4.5,6,4,6,4,6,4,8,6,3.5].map((w,i)=><col key={i} style={{width:w+'%'}}/>)}</colgroup>}
           <thead>
             <tr
               className={`uppercase font-extrabold text-slate-950 ${
-                forPrint ? 'text-[6.8px]' : 'text-[10px]'
+                forPrint ? 'text-[9px]' : 'text-[10px]'
               }`}
             >
               <th className="border border-slate-900 bg-sky-200 px-1 py-1.5 text-center">Sem</th>
@@ -2796,59 +2797,86 @@ export default function App() {
   if (printingOrder) {
     const version=printSnapshot||printingOrder.versions?.at(-1);
     const printComp = version?.computed||computeOrderMatrix(printingOrder, skuMap);
+    const rowCount=printRequirementsOnly?printComp.requirementsByBlock.length:printComp.blocks.reduce((n,b)=>n+Math.max(1,b.computedItems.length),0);
     return (
-      <div className="min-h-screen bg-white text-slate-950 p-4 sm:p-6 print:p-0">
+      <div className="fc-print-root min-h-screen bg-white text-slate-950 p-4 sm:p-6 print:p-0">
         <style>{`
           .fc-print-content, .fc-print-content * { text-align:center !important; }
           .fc-print-content td,.fc-print-content th { vertical-align:middle !important; overflow-wrap:anywhere; }
+          .fc-print-content table { width:100%; table-layout:fixed; }
+          .fc-matrix-header-grid { display:grid; grid-template-columns: 2fr 1fr; }
+          .fc-matrix-title,.fc-matrix-meta { grid-column:auto !important; }
+          .fc-matrix-meta { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+          .fc-matrix-info { display:flex; flex-wrap:wrap; justify-content:space-around; gap:6px; }
+          .fc-print-signatures { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:20px; }
           @media print {
-            @page { size:A4 landscape; margin:6mm; }
-            html, body { width: 100%; margin: 0; padding: 0; overflow: visible !important; }
-            .print-full-sheet { max-width: none !important; width: 100% !important; }
+            @page { size:A4 landscape; margin:7mm; }
+            html, body, #root, .fc-print-root { width:100% !important; min-height:0 !important; height:auto !important; margin:0 !important; padding:0 !important; overflow:visible !important; }
+            .fc-print-root { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+            .print-full-sheet { max-width:none !important; width:100% !important; margin:0 !important; padding:0 !important; }
+            .fc-print-toolbar { display:none !important; }
+            .fc-print-content { width:100% !important; max-width:none !important; margin:0 !important; padding:0 !important; zoom:1 !important; }
             .fc-print-content, .fc-print-content * { text-align:center !important; }
-            .fc-print-content td,.fc-print-content th { vertical-align:middle !important; overflow-wrap:anywhere; }
-            .fc-print-content table { width:100%; table-layout:fixed; }
-            .fc-print-content { width:1030px !important; zoom:var(--fc-print-scale,1); break-inside:avoid; margin:0 auto; }
+            .fc-print-content table { width:100% !important; table-layout:fixed; border-collapse:collapse; }
+            .fc-print-content thead { display:table-header-group; }
+            .fc-print-content tr, .fc-print-signatures { break-inside:avoid; page-break-inside:avoid; }
+            .fc-print-version { font-size:11px; font-weight:700; margin:0 0 4px !important; }
+            .fc-matrix-sheet { box-sizing:border-box; width:100%; max-width:none; padding:4px !important; }
+            .fc-matrix-header { margin-bottom:5px !important; break-inside:avoid; }
+            .fc-matrix-title { padding:5px !important; }
+            .fc-matrix-meta > div { padding:3px !important; }
+            .fc-matrix-info { font-size:10px; padding:4px !important; }
+            .fc-matrix-table th { font-size:9.5px !important; font-weight:800; line-height:1.15; padding:4px 2px !important; }
+            .fc-matrix-table td { font-size:10.5px !important; line-height:1.15; padding:4px 3px !important; overflow-wrap:anywhere; }
+            .fc-matrix-table td span,.fc-matrix-table td div { font-size:9px !important; line-height:1.1; }
+            .fc-requirements-sheet { box-sizing:border-box; width:100%; padding:9px !important; }
+            .fc-requirements-sheet th,.fc-requirements-sheet td { font-size:11px !important; line-height:1.2; padding:5px 6px !important; }
+            .fc-requirements-sheet th { font-size:10px !important; }
+            .fc-print-signatures { margin-top:8px !important; padding-top:12px !important; font-size:11px !important; }
+            .fc-print-content[data-dense="true"] .fc-matrix-table td { font-size:9.5px !important; padding:2px !important; }
+            .fc-print-content[data-dense="true"] .fc-matrix-table td span,.fc-print-content[data-dense="true"] .fc-matrix-table td div { font-size:8px !important; }
+            .fc-print-content[data-dense="true"] .fc-requirements-sheet td { font-size:10px !important; padding:3px 4px !important; }
           }
         `}</style>
-        <div className="print-full-sheet max-w-[1440px] mx-auto space-y-3 print:space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200 print:hidden">
+        <div className="print-full-sheet max-w-[1440px] mx-auto space-y-3">
+          <div className="fc-print-toolbar flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200 print:hidden">
             <button
               onClick={() => {setPrintingOrderId(null);setPrintSnapshot(null);setPrintRequirementsOnly(false);}}
               className="px-3.5 py-2 rounded-lg border border-slate-300 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
             >
               ← Volver
             </button>
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-slate-500">
-                FitoControl · Formato Horizontal (Landscape)
-              </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <button onClick={()=>setPrintRequirementsOnly(false)} className={`px-3 py-2 rounded-lg border text-xs font-bold ${!printRequirementsOnly?'bg-slate-900 text-white':'bg-white text-slate-700'}`}>Planilla de OT</button>
+              <button onClick={()=>setPrintRequirementsOnly(true)} className={`px-3 py-2 rounded-lg border text-xs font-bold ${printRequirementsOnly?'bg-slate-900 text-white':'bg-white text-slate-700'}`}>Requerimientos por bloque</button>
               <button
-                onClick={() => { const el=printArea.current;if(el){const old=el.style.width;el.style.width='1030px';const h=el.scrollHeight,w=el.scrollWidth;el.style.width=old;el.style.setProperty('--fc-print-scale',String(Math.min(1,680/Math.max(h,1),1030/Math.max(w,1))));}window.print(); }}
+                onClick={() => window.print()}
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#15803D] text-white text-xs font-bold hover:bg-[#166534] cursor-pointer"
               >
                 <Printer className="w-4 h-4" /> Imprimir / Guardar PDF
               </button>
             </div>
           </div>
-
-          <div ref={printArea} className="fc-print-content text-center" style={{textAlign:'center'}}>
-          {!printRequirementsOnly && <FieldMatrixSheet
-            order={printingOrder}
-            computed={printComp}
-            crewLabel={printingOrder.crew}
-            otLabel={printingOrder.id}
-            farmName={version?.farm||activeFarmName}
-            agronomistName={printingOrder.responsible || activeAgronomist}
-            forPrint
-          />}
-          <div className="text-center text-xs font-bold">{printingOrder.id} · Versión {version?.revision||printingOrder.revision||1}</div>
-          <OrderRequirementsCard
-            requirementsByBlock={printComp.requirementsByBlock}
-            inventoryBySku={inventoryBySku}
-            agronomistName={printingOrder.responsible || activeAgronomist}
-            forPrint
-          />
+          <div ref={printArea} className="fc-print-content text-center" data-dense={rowCount>26?'true':'false'}>
+            <div className="fc-print-version text-center text-xs font-bold">{printingOrder.id} · Versión {version?.revision||printingOrder.revision||1}</div>
+            {printRequirementsOnly ? (
+              <OrderRequirementsCard
+                requirementsByBlock={printComp.requirementsByBlock}
+                inventoryBySku={inventoryBySku}
+                agronomistName={printingOrder.responsible || activeAgronomist}
+                forPrint
+              />
+            ) : (
+              <FieldMatrixSheet
+                order={printingOrder}
+                computed={printComp}
+                crewLabel={printingOrder.crew}
+                otLabel={printingOrder.id}
+                farmName={version?.farm||activeFarmName}
+                agronomistName={printingOrder.responsible || activeAgronomist}
+                forPrint
+              />
+            )}
           </div>
         </div>
       </div>
