@@ -68,6 +68,7 @@ function resolveSupabaseConfig(overrideCfg = {}) {
   };
 }
 
+async function fcFetchAll(config,path){const all=[];for(let offset=0;;offset+=500){const data=await supabaseRest(config,path+'&limit=500&offset='+offset);if(!Array.isArray(data))throw new Error('Respuesta inesperada de Supabase');all.push(...data);if(data.length<500)return all;}}
 async function supabaseRest(config, path, options = {}) {
   const { url, anonKey } = config;
   const response = await fetch(`${url}/rest/v1/${path}`, {
@@ -240,7 +241,10 @@ function mapOrderToDb(o) {
     responsable: o.responsible || RESPONSIBLE_AGRONOMIST,
     observaciones: o.observations || '',
     ejecutada_en: o.executedAt || null,
-    bloques: Array.isArray(o.blocks) ? o.blocks : []
+    bloques: Array.isArray(o.blocks) ? o.blocks : [],
+    fc_revision: o.revision || 1,
+    fc_versiones: o.versions || [],
+    fc_ejecucion: {checks: o.tanksExecutedByBlock || {}, percent: o.executionPercent ?? 100}
   };
 }
 
@@ -254,7 +258,9 @@ function mapDbToOrder(r) {
     responsible: r.responsable || RESPONSIBLE_AGRONOMIST,
     observations: r.observaciones || '',
     executedAt: r.ejecutada_en || null,
-    blocks: Array.isArray(r.bloques) ? r.bloques : []
+    blocks: Array.isArray(r.bloques) ? r.bloques : [],
+    revision: r.fc_revision || 1, versions: r.fc_versiones || [],
+    tanksExecutedByBlock: r.fc_ejecucion?.checks || {}, executionPercent: r.fc_ejecucion?.percent ?? 100
   };
 }
 
@@ -299,7 +305,7 @@ const AUTH_SESSION_KEY = 'fitocontrol_auth_session_v1';
 const VALID_USERNAME = 'JDAZA';
 const VALID_PASSWORD = 'JDAZA2027*';
 const DEFAULT_FARM_NAME = 'FINCA WAYUU EL FUTURO';
-const TODAY_ISO_DATE = '2026-12-22';
+const TODAY_ISO_DATE = new Intl.DateTimeFormat('en-CA', {timeZone:'America/Bogota',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 const RESPONSIBLE_AGRONOMIST = 'Jhon Daza';
 
 const INITIAL_LISTS = {
@@ -899,10 +905,10 @@ function computeOrderMatrix(order, skuMap) {
   // Requerimientos separados por bloque (sin agrupar bloques en una sola fila)
   const requirementsByBlock = [];
   blocks.forEach((b) => {
-    b.computedItems.forEach((it) => {
+    b.computedItems.forEach((it, idx) => {
       if (!it.skuId) return;
       requirementsByBlock.push({
-        key: `${b.id}::${it.skuId}`,
+        key: `${b.id}::${it.skuId}::${idx}`,
         blockId: b.id,
         blockCode: b.block || '—',
         skuId: it.skuId,
@@ -1031,12 +1037,79 @@ function emptySkuTemplate() {
 // SUBCOMPONENTES REUTILIZABLES: INSUMOS POR BLOQUE Y PLANILLA DE 3 TANQUES
 // ============================================================================
 
+const fcFmt = n => (Number(n)||0).toLocaleString('es-CO');
+const fcSearch = (v) => String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const fcStockState = (saldo,min) => saldo<0?'Negativo':saldo===0?'Agotado':saldo<=Number(min||0)?'Stock bajo':'Disponible';
+const fcColor = state => state==='Disponible'?'text-emerald-700':state==='Stock bajo'?'text-amber-700':'text-rose-700';
+const fcReserved = o => o && !['ATENDIDA','CANCELADA'].includes(o.status);
+const fcNet = (moves,id) => {
+  const net={};
+  moves.filter(m=>m.orderId===id).forEach(m=>{if(m.skuId)net[m.skuId]=round2((net[m.skuId]||0)+Number(m.delta||0));});
+  return net;
+};
+function fcDesired(order,skuMap){
+  const result={};
+  if(order.status!=='ATENDIDA')return result;
+  const comp=computeOrderMatrix(order,skuMap);
+  // Preserve legacy proportional calculation when no checklist exists; otherwise use actual weighed quantities per checked water tank.
+  const checks=order.tanksExecutedByBlock||{};
+  if(!Object.keys(checks).length){
+    const ratio=computeOrderExecutionRatio(order,comp);
+    comp.requirements.forEach(r=>{result[r.skuId]=-round2(r.totalQty*ratio);});
+  }else comp.blocks.forEach(b=>b.computedItems.forEach(it=>{
+    const c=checks[b.id]||[true,true,true];
+    const qty=[it.qtyTank1,it.qtyTank2,it.qtyTank3].reduce((sum,q,i)=>sum+(c[i]!==false?q:0),0);
+    result[it.skuId]=round2((result[it.skuId]||0)-qty);
+  }));
+  return result;
+}
+function fcSnapshot(order,skuMap,farm){
+  const {versions, ...plain}=order;
+  return {revision:order.revision||1, savedAt:new Date().toISOString(), order:plain, computed:computeOrderMatrix(plain,skuMap), farm};
+}
+function fcProjection(inventory, original, proposed, skuMap, movements){
+  const out={};
+  const oldReq=Object.fromEntries((original&&fcReserved(original)?computeOrderMatrix(original,skuMap).requirements:[]).map(r=>[r.skuId,r.totalQty]));
+  const oldNet=original?fcNet(movements,original.id):{};
+  const newNet=fcDesired(proposed,skuMap);
+  Object.entries(inventory).forEach(([id,row])=>{
+    // Undo only this OT's existing reservation or posted debit before applying the edited requirement.
+    const base=round2(row.availableBalance+(oldReq[id]||0)-(oldNet[id]||0));
+    out[id]={...row,availableBalance:base, requiredNet:newNet[id]||0};
+  });
+  return out;
+}
+function FcTotals({rows, inventory, title='Requerimientos totales de la OT', pendingOnly=false}){
+  return <div className="bg-white border border-emerald-300 rounded-xl p-3 space-y-2">
+    <h3 className="font-bold text-sm">{title}</h3>
+    <div style={{maxHeight:440,overflow:'auto'}}><table className="w-full text-xs text-center"><thead className="sticky top-0 bg-slate-100 z-10"><tr>{['Código','Producto','Requerido','Disponible','Saldo proyectado','Estado'].map(x=><th key={x} className="p-2">{x}</th>)}</tr></thead><tbody>
+    {rows.map(r=>{const inv=inventory[r.skuId];const base=inv?.availableBalance??0;const saldo=round2(base-(pendingOnly?(r.pending||0):r.totalQty));const state=fcStockState(saldo,r.sku?.STOCK_MINIMO);
+      return <tr key={r.skuId} className="border-t" style={{height:40}}><td>{r.sku?.COD||r.skuId}</td><td>{r.sku?.NOMBRE_PRODUCTO||r.skuId}</td><td>{fcFmt(r.totalQty)} {r.sku?.UM}</td><td>{fcFmt(base)}</td><td className={fcColor(state)}>{fcFmt(saldo)}</td><td className={fcColor(state)}>{state==='Negativo'?'Aviso: insuficiente':state}</td></tr>})}
+    </tbody></table></div>
+    {!rows.length&&<p className="text-xs text-slate-500">Sin productos para mostrar.</p>}
+    {rows.some(r=>fcStockState(round2((inventory[r.skuId]?.availableBalance||0)-(pendingOnly?(r.pending||0):r.totalQty)),r.sku?.STOCK_MINIMO)!=='Disponible')&&<p role="alert" className="text-xs bg-amber-100 text-amber-900 p-2 rounded">Revisar inventario: hay productos con saldo bajo, agotado o insuficiente. El aviso no bloquea la operación.</p>}
+  </div>
+}
+function FcDashboard({orders,skuMap,inventory,byOrder=false}){
+ const [from,setFrom]=useState(''),[to,setTo]=useState(''),[status,setStatus]=useState('ALL'),[q,setQ]=useState('');
+ const quick=(type)=>{const now=new Date(TODAY_ISO_DATE+'T12:00:00');const start=new Date(now),end=new Date(now);if(type==='week'){start.setDate(now.getDate()-((now.getDay()+6)%7));end.setDate(start.getDate()+6);}if(type==='month'){start.setDate(1);end.setMonth(now.getMonth()+1,0);}const fmt=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');setFrom(type==='all'?'':fmt(start));setTo(type==='all'?'':fmt(end));};
+ const selected=orders.filter(o=>o.status!=='CANCELADA'&&(status==='ALL'||o.status===status)&&(!from||o.applicationDate>=from)&&(!to||o.applicationDate<=to));
+ const searchReq=r=>fcSearch([r.skuId,r.sku?.COD,r.sku?.NOMBRE_PRODUCTO,r.sku?.INGREDIENTE_ACTIVO].join(' ')).includes(fcSearch(q));
+ const totals={};selected.forEach(o=>computeOrderMatrix(o,skuMap).requirements.forEach(r=>{if(!totals[r.skuId])totals[r.skuId]={...r,totalQty:0,pending:0,orderIds:[]};totals[r.skuId].orderIds.push(o.id);totals[r.skuId].totalQty=round2(totals[r.skuId].totalQty+r.totalQty);if(fcReserved(o))totals[r.skuId].pending=round2(totals[r.skuId].pending+r.totalQty);}));
+ // Available balance already includes all pending reservations. Add back only reservations selected in this table.
+ const baseline=Object.fromEntries(Object.entries(inventory).map(([id,row])=>[id,{...row,availableBalance:round2(row.availableBalance+(totals[id]?.pending||0))}]));
+ return <div className="bg-white border rounded-xl p-4 space-y-3"><h2 className="font-bold">{byOrder?'Requerimientos por orden de trabajo':'Requerimientos por producto'}</h2>
+ <div className="flex flex-wrap gap-2 text-xs items-end"><label>Desde<input className="block border rounded p-2" type="date" value={from} onChange={e=>setFrom(e.target.value)}/></label><label>Hasta<input className="block border rounded p-2" type="date" value={to} onChange={e=>setTo(e.target.value)}/></label><label>Estado<select className="block border rounded p-2" value={status} onChange={e=>setStatus(e.target.value)}>{['ALL',...new Set(orders.filter(o=>o.status!=='CANCELADA').map(o=>o.status))].map(x=><option key={x} value={x}>{x==='ALL'?'Todas vigentes':x}</option>)}</select></label><input className="border rounded p-2" placeholder="Buscar producto u OT" value={q} onChange={e=>setQ(e.target.value)}/>{[['today','Hoy'],['week','Semana'],['month','Mes'],['all','Todas']].map(([k,l])=><button className="border rounded p-2" key={k} onClick={()=>quick(k)}>{l}</button>)}</div>
+ {byOrder?<div style={{maxHeight:440,overflow:'auto'}}><table className="w-full text-xs"><thead className="sticky top-0 bg-slate-100"><tr>{['OT','Aplicación','Estado','Detalle'].map(k=><th key={k} className="p-2">{k}</th>)}</tr></thead><tbody>{selected.map(o=>{const rs=computeOrderMatrix(o,skuMap).requirements.filter(r=>fcSearch(o.id+' '+o.crew).includes(fcSearch(q))||searchReq(r));return rs.length?<tr key={o.id} className="border-t" style={{minHeight:40}}><td className="p-2">{o.id}</td><td>{o.applicationDate}</td><td>{o.status}</td><td><details><summary className="cursor-pointer">{rs.length} productos</summary>{rs.map(r=><div key={r.skuId} className="p-1">{r.sku?.COD} · {r.sku?.NOMBRE_PRODUCTO||r.skuId}: {fcFmt(r.totalQty)} {r.sku?.UM} {fcReserved(o)&&inventory[r.skuId]?.availableBalance<0&&<b className="text-rose-700"> · Aviso de faltante</b>}</div>)}</details></td></tr>:null})}</tbody></table></div>:<FcTotals rows={Object.values(totals).filter(r=>searchReq(r)||fcSearch(r.orderIds.join(' ')).includes(fcSearch(q)))} inventory={baseline} pendingOnly title="Consolidado · saldo considera solo compromisos pendientes"/>}
+ <p className="text-xs text-slate-500">Fecha de aplicación · {selected.length} OT vigentes · solo consulta.</p></div>
+}
 function OrderRequirementsCard({
   requirementsByBlock,
   inventoryBySku,
   forPrint = false,
-  agronomistName = RESPONSIBLE_AGRONOMIST
+  agronomistName = RESPONSIBLE_AGRONOMIST, onPrint
 }) {
+  const running = {};
   if (!requirementsByBlock || requirementsByBlock.length === 0) {
     return (
       <div className="bg-white border border-slate-200 rounded-xl p-4 text-xs text-slate-500">
@@ -1068,19 +1141,17 @@ function OrderRequirementsCard({
               : 'Requerimiento de Insumos por Bloque'}
           </span>
         </div>
-        <span className="text-[11px] font-medium text-[#15803D]">
-          {requirementsByBlock.length} registro(s)
-        </span>
+        <span className="text-[11px] font-medium text-[#15803D]">{requirementsByBlock.length} registro(s) {onPrint && <button className="border rounded p-1 ml-2" onClick={onPrint}>Abrir / imprimir PDF</button>}</span>
       </div>
 
-      <div className={forPrint ? '' : 'overflow-x-auto'}>
+      <div style={forPrint?{}:{maxHeight:440,overflow:'auto'}}>
         <table className="w-full text-xs text-left border-collapse">
-          <thead>
+          <thead className={forPrint?'':'sticky top-0 z-10 bg-slate-50'}>
             <tr
               className={
                 forPrint
                   ? 'border-b border-slate-700 text-[10px] uppercase bg-slate-100'
-                  : 'border-b border-slate-200 text-[11px] text-slate-600 bg-slate-50/80'
+                  : 'border-b border-slate-200 text-[11px] text-slate-600 bg-slate-50'
               }
             >
               <th className="py-2 px-3">Código</th>
@@ -1088,7 +1159,7 @@ function OrderRequirementsCard({
               <th className="py-2 px-3">Bloque</th>
               <th className="py-2 px-3 text-right">Total Requerido</th>
               <th className="py-2 px-3 text-right">Equiv. (Kg / L)</th>
-              {!forPrint && <th className="py-2 px-3 text-right">Saldo Disp. Bodega</th>}
+              {!forPrint && <th className="py-2 px-3 text-right">Saldo Proyectado</th>}
               {!forPrint && <th className="py-2 px-3 text-center">Estado Stock</th>}
               {forPrint && <th className="py-2 px-3 text-center">Entregado Bodega</th>}
             </tr>
@@ -1099,11 +1170,12 @@ function OrderRequirementsCard({
               const convUnit = um.toLowerCase() === 'gr' ? 'Kg' : 'L';
               const convVal = round2(req.totalQty / 1000);
               const inv = inventoryBySku?.[req.skuId];
-              const available = inv ? inv.availableBalance : 0;
-              const missing = available < req.totalQty;
+              const before=running[req.skuId]??(inv?.availableBalance||0);
+              const available=running[req.skuId]=round2(before-req.totalQty);
+              const missing=available<0;
 
               return (
-                <tr key={req.key} className={missing && !forPrint ? 'bg-rose-50/60' : ''}>
+                <tr key={req.key} style={forPrint?{}:{height:40}} className={missing && !forPrint ? 'bg-rose-50/60' : ''}>
                   <td className="py-2 px-3 font-mono text-[11px] text-slate-700">
                     {req.sku?.COD || req.skuId}
                   </td>
@@ -1126,11 +1198,11 @@ function OrderRequirementsCard({
                     <td className="py-2 px-3 text-center">
                       {missing ? (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-900 border border-amber-300">
-                          Aviso: -{round2(req.totalQty - available).toLocaleString('es-CO')} {um}
+                          Aviso: -{Math.abs(available).toLocaleString('es-CO')} {um}
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-[#15803D] border border-emerald-200">
-                          OK en Bodega
+                          {fcStockState(available,req.sku?.STOCK_MINIMO)}
                         </span>
                       )}
                     </td>
@@ -1182,7 +1254,7 @@ function FieldMatrixSheet({
 
   return (
     <div
-      className={`bg-white ${
+      className={`text-center bg-white ${
         forPrint
           ? 'w-full max-w-none border-2 border-slate-900 p-2 text-slate-950 overflow-visible print:w-full'
           : 'border border-slate-300 rounded-xl p-4 shadow-xs overflow-x-auto'
@@ -1250,18 +1322,18 @@ function FieldMatrixSheet({
               <th className="border border-slate-900 bg-sky-200 px-1 py-1.5 text-center">Día</th>
               <th className="border border-slate-900 bg-yellow-300 px-1 py-1.5 text-center">Bloque</th>
               <th className="border border-slate-900 bg-sky-100 px-1 py-1.5 text-center">Camas</th>
-              <th className="border border-slate-900 bg-sky-100 px-1 py-1.5 text-left">Naves</th>
-              <th className="border border-slate-900 bg-sky-100 px-1 py-1.5 text-left">Implemento / Forma</th>
-              <th className="border border-slate-900 bg-sky-100 px-1 py-1.5 text-left">Producto</th>
-              <th className="border border-slate-900 bg-sky-100 px-1 py-1.5 text-right">Dosis/L</th>
-              <th className="border border-slate-900 bg-red-600 text-white px-1 py-1.5 text-right">Pesada 1</th>
-              <th className="border border-slate-900 bg-sky-500 text-white px-1 py-1.5 text-right">TANQUE 1</th>
-              <th className="border border-slate-900 bg-red-600 text-white px-1 py-1.5 text-right">Pesada 2</th>
-              <th className="border border-slate-900 bg-sky-500 text-white px-1 py-1.5 text-right">TANQUE 2</th>
-              <th className="border border-slate-900 bg-red-600 text-white px-1 py-1.5 text-right">Pesada 3</th>
-              <th className="border border-slate-900 bg-sky-500 text-white px-1 py-1.5 text-right">TANQUE 3</th>
-              <th className="border border-slate-900 bg-emerald-200 px-1 py-1.5 text-right">Total Prod.</th>
-              <th className="border border-slate-900 bg-slate-200 px-1 py-1.5 text-right">Total Litros</th>
+              <th className="border border-slate-900 bg-sky-100 px-1 py-1.5 text-center">Naves</th>
+              <th className="border border-slate-900 bg-sky-100 px-1 py-1.5 text-center">Implemento / Forma</th>
+              <th className="border border-slate-900 bg-sky-100 px-1 py-1.5 text-center">Producto</th>
+              <th className="border border-slate-900 bg-sky-100 px-1 py-1.5 text-center">Dosis/L</th>
+              <th className="border border-slate-900 bg-red-600 text-white px-1 py-1.5 text-center">Pesada/producto 1</th>
+              <th className="border border-slate-900 bg-sky-500 text-white px-1 py-1.5 text-center">AGUA 1</th>
+              <th className="border border-slate-900 bg-red-600 text-white px-1 py-1.5 text-center">Pesada/producto 2</th>
+              <th className="border border-slate-900 bg-sky-500 text-white px-1 py-1.5 text-center">AGUA 2</th>
+              <th className="border border-slate-900 bg-red-600 text-white px-1 py-1.5 text-center">Pesada/producto 3</th>
+              <th className="border border-slate-900 bg-sky-500 text-white px-1 py-1.5 text-center">AGUA 3</th>
+              <th className="border border-slate-900 bg-emerald-200 px-1 py-1.5 text-center">Total Prod.</th>
+              <th className="border border-slate-900 bg-slate-200 px-1 py-1.5 text-center">Total Litros</th>
               <th className="border border-slate-900 bg-slate-100 px-1 py-1.5 text-center">REI</th>
             </tr>
           </thead>
@@ -1280,7 +1352,7 @@ function FieldMatrixSheet({
                     <td colSpan={9} className="border border-slate-800 px-2 py-1.5 text-center text-slate-400">
                       Pendiente seleccionar productos
                     </td>
-                    <td className="border border-slate-800 px-1 py-1.5 text-right tabular-nums font-bold">
+                    <td className="border border-slate-800 px-1 py-1.5 text-center tabular-nums font-bold">
                       {b.totalWater.toLocaleString('es-CO')}
                     </td>
                     <td className="border border-slate-800 px-1 py-1.5 text-center">—</td>
@@ -1297,37 +1369,37 @@ function FieldMatrixSheet({
                     <>
                       <td
                         rowSpan={rowSpan}
-                        className="border border-slate-800 px-1 py-1 text-center font-bold align-top bg-slate-50"
+                        className="border border-slate-800 px-1 py-1 text-center font-bold align-middle bg-slate-50"
                       >
                         {meta.week}
                       </td>
                       <td
                         rowSpan={rowSpan}
-                        className="border border-slate-800 px-1 py-1 text-center font-semibold align-top bg-slate-50"
+                        className="border border-slate-800 px-1 py-1 text-center font-semibold align-middle bg-slate-50"
                       >
                         {meta.dayName}
                       </td>
                       <td
                         rowSpan={rowSpan}
-                        className="border border-slate-800 px-1 py-1 text-center font-extrabold align-top bg-yellow-100"
+                        className="border border-slate-800 px-1 py-1 text-center font-extrabold align-middle bg-yellow-100"
                       >
                         {b.block}
                       </td>
                       <td
                         rowSpan={rowSpan}
-                        className="border border-slate-800 px-1 py-1 text-center tabular-nums font-semibold align-top"
+                        className="border border-slate-800 px-1 py-1 text-center tabular-nums font-semibold align-middle"
                       >
                         {b.beds}
                       </td>
                       <td
                         rowSpan={rowSpan}
-                        className="border border-slate-800 px-1 py-1 align-top break-words"
+                        className="border border-slate-800 px-1 py-1 align-middle break-words"
                       >
                         {b.bays || '—'}
                       </td>
                       <td
                         rowSpan={rowSpan}
-                        className="border border-slate-800 px-1 py-1 align-top break-words"
+                        className="border border-slate-800 px-1 py-1 align-middle break-words"
                       >
                         <div className="font-semibold">{b.implement || '—'}</div>
                         <div className="text-[7px] text-slate-600">{b.applicationForm || ''}</div>
@@ -1340,41 +1412,41 @@ function FieldMatrixSheet({
                       {it.sku?.BLANCO_BIOLOGICO || ''} · Cat. {it.sku?.CATEGORIA || 'NA'}
                     </span>
                   </td>
-                  <td className="border border-slate-700 px-1 py-1 text-right tabular-nums font-semibold">
+                  <td className="border border-slate-700 px-1 py-1 text-center tabular-nums font-semibold">
                     {it.dose}
                   </td>
-                  <td className="border border-slate-700 px-1 py-1 text-right tabular-nums font-bold text-red-700 bg-red-50/40">
+                  <td className="border border-slate-700 px-1 py-1 text-center tabular-nums font-bold text-red-700 bg-red-50/40">
                     {it.qtyTank1 > 0 ? it.qtyTank1.toLocaleString('es-CO') : ''}
                   </td>
-                  <td className="border border-slate-700 px-1 py-1 text-right tabular-nums font-bold text-sky-900 bg-sky-50/60">
+                  <td className="border border-slate-700 px-1 py-1 text-center tabular-nums font-bold text-sky-900 bg-sky-50/60">
                     {b.tank1Water > 0 ? b.tank1Water.toLocaleString('es-CO') : ''}
                   </td>
-                  <td className="border border-slate-700 px-1 py-1 text-right tabular-nums font-bold text-red-700 bg-red-50/40">
+                  <td className="border border-slate-700 px-1 py-1 text-center tabular-nums font-bold text-red-700 bg-red-50/40">
                     {it.qtyTank2 > 0 ? it.qtyTank2.toLocaleString('es-CO') : ''}
                   </td>
-                  <td className="border border-slate-700 px-1 py-1 text-right tabular-nums font-bold text-sky-900 bg-sky-50/60">
+                  <td className="border border-slate-700 px-1 py-1 text-center tabular-nums font-bold text-sky-900 bg-sky-50/60">
                     {b.tank2Water > 0 ? b.tank2Water.toLocaleString('es-CO') : ''}
                   </td>
-                  <td className="border border-slate-700 px-1 py-1 text-right tabular-nums font-bold text-red-700 bg-red-50/40">
+                  <td className="border border-slate-700 px-1 py-1 text-center tabular-nums font-bold text-red-700 bg-red-50/40">
                     {it.qtyTank3 > 0 ? it.qtyTank3.toLocaleString('es-CO') : ''}
                   </td>
-                  <td className="border border-slate-700 px-1 py-1 text-right tabular-nums font-bold text-sky-900 bg-sky-50/60">
+                  <td className="border border-slate-700 px-1 py-1 text-center tabular-nums font-bold text-sky-900 bg-sky-50/60">
                     {b.tank3Water > 0 ? b.tank3Water.toLocaleString('es-CO') : ''}
                   </td>
-                  <td className="border border-slate-700 px-1 py-1 text-right tabular-nums font-extrabold bg-emerald-50/80">
+                  <td className="border border-slate-700 px-1 py-1 text-center tabular-nums font-extrabold bg-emerald-50/80">
                     {it.totalQty.toLocaleString('es-CO')} {it.sku?.UM || 'cc'}
                   </td>
                   {idx === 0 && (
                     <>
                       <td
                         rowSpan={rowSpan}
-                        className="border border-slate-800 px-1 py-1 text-right tabular-nums font-extrabold align-top bg-slate-100"
+                        className="border border-slate-800 px-1 py-1 text-center tabular-nums font-extrabold align-middle bg-slate-100"
                       >
                         {b.totalWater.toLocaleString('es-CO')}
                       </td>
                       <td
                         rowSpan={rowSpan}
-                        className="border border-slate-800 px-1 py-1 text-center tabular-nums align-top"
+                        className="border border-slate-800 px-1 py-1 text-center tabular-nums align-middle"
                       >
                         {it.sku?.IRES_REENTRADA ?? 0}h
                       </td>
@@ -1403,6 +1475,11 @@ function FieldMatrixSheet({
 export default function App() {
   const importFileRef = useRef(null);
   const cloudReadyRef = useRef(false);
+  const cloudSnapshot = useRef(null);
+  const editBackup = useRef(null);
+  const editLock = useRef(false);
+  const syncLock=useRef(false);
+  const printArea = useRef(null);
   const skipNextAutoSyncRef = useRef(false);
 
   const savedState = useMemo(() => {
@@ -1466,6 +1543,14 @@ export default function App() {
   const [detailOrderId, setDetailOrderId] = useState(null);
   const [editingOrderDraft, setEditingOrderDraft] = useState(null);
   const [printingOrderId, setPrintingOrderId] = useState(null);
+  const [printSnapshot,setPrintSnapshot]=useState(null);
+  const [printRequirementsOnly,setPrintRequirementsOnly]=useState(false);
+  const [editDraftId,setEditDraftId]=useState(null);
+  const [editReview,setEditReview]=useState(null);
+  const [editSaving,setEditSaving]=useState(false);
+  const [invSearch,setInvSearch]=useState('');
+  const [invFilter,setInvFilter]=useState('Todos');
+  const [invSort,setInvSort]=useState({key:'COD',dir:1});
 
   // Filtros de Tableros (sin exportación a Excel)
   const [dashWeekFilter, setDashWeekFilter] = useState('ALL');
@@ -1481,14 +1566,14 @@ export default function App() {
   const [entryForm, setEntryForm] = useState({
     skuId: 'SKU-MFR',
     qty: 4000,
-    date: '2026-12-22',
+    date: TODAY_ISO_DATE,
     ref: '',
     note: ''
   });
   const [adjustForm, setAdjustForm] = useState({
     skuId: 'SKU-MFR',
     delta: -100,
-    date: '2026-12-22',
+    date: TODAY_ISO_DATE,
     reason: 'Ajuste por conteo físico en bodega'
   });
 
@@ -1516,19 +1601,25 @@ export default function App() {
           lists,
           orders,
           movements,
-          draft,
+          draft: editDraftId ? editBackup.current || createBlankDraftOrder() : draft,
           supabaseCfg
         })
       );
     } catch {
       // Ignorar cuota llena en modo privado
     }
-  }, [tenant, skus, lists, orders, movements, draft, supabaseCfg]);
+  }, [tenant, skus, lists, orders, movements, draft, supabaseCfg, editDraftId]);
 
   const pushAllStateToSupabase = async (resolvedCfg, snapshot) => {
+    if(syncLock.current||editLock.current)throw new Error('Hay otra operación en curso. Intenta nuevamente.');
+    syncLock.current=true;
+    try {
+    if (!cloudSnapshot.current) throw new Error('Primero carga los datos de Supabase. No se enviarán datos locales de demostración.');
+    const prior=cloudSnapshot.current;
+    const changed=(now,old)=>{const m=new Map(old.map(x=>[x.id,JSON.stringify(x)]));return now.filter(x=>m.get(x.id)!==JSON.stringify(x));};
     const mergeHeaders = { Prefer: 'resolution=merge-duplicates,return=minimal' };
 
-    await supabaseRest(resolvedCfg, 'config_finca?on_conflict=id', {
+    if(JSON.stringify(snapshot.tenant)!==JSON.stringify(prior.tenant)) await supabaseRest(resolvedCfg, 'config_finca?on_conflict=id', {
       method: 'POST',
       headers: mergeHeaders,
       body: [
@@ -1541,7 +1632,7 @@ export default function App() {
       ]
     });
 
-    const skuRows = (snapshot.skus || []).map(mapSkuToDb);
+    const skuRows = changed(snapshot.skus||[],prior.skus||[]).map(mapSkuToDb);
     if (skuRows.length > 0) {
       await supabaseRest(resolvedCfg, 'skus?on_conflict=id', {
         method: 'POST',
@@ -1550,7 +1641,7 @@ export default function App() {
       });
     }
 
-    const listRows = mapListsToDbRows(snapshot.lists);
+    const listRows = changed(mapListsToDbRows(snapshot.lists),mapListsToDbRows(prior.lists));
     if (listRows.length > 0) {
       await supabaseRest(resolvedCfg, 'listas_maestras?on_conflict=id', {
         method: 'POST',
@@ -1559,7 +1650,7 @@ export default function App() {
       });
     }
 
-    const orderRows = (snapshot.orders || []).map(mapOrderToDb);
+    const orderRows = []; // Las OT se crean y revisan explícitamente; nunca se sobrescriben por sincronización de caché.
     if (orderRows.length > 0) {
       await supabaseRest(resolvedCfg, 'ordenes_trabajo?on_conflict=id', {
         method: 'POST',
@@ -1570,7 +1661,7 @@ export default function App() {
 
     const validSkuIds = new Set((snapshot.skus || []).map((s) => s.id));
     const validOrderIds = new Set((snapshot.orders || []).map((o) => o.id));
-    const movRows = (snapshot.movements || []).map((m) =>
+    const movRows = changed(snapshot.movements||[],prior.movements||[]).map((m) =>
       mapMovementToDb(m, validSkuIds, validOrderIds)
     );
     if (movRows.length > 0) {
@@ -1581,11 +1672,13 @@ export default function App() {
       });
     }
 
+    cloudSnapshot.current=JSON.parse(JSON.stringify({...snapshot,orders:prior.orders}));
     return {
       skus: skuRows.length,
       orders: orderRows.length,
       movements: movRows.length
     };
+    }finally{syncLock.current=false;}
   };
 
   useEffect(() => {
@@ -1597,16 +1690,17 @@ export default function App() {
     }
 
     let cancelled = false;
+    cloudReadyRef.current=false;cloudSnapshot.current=null;
 
     (async () => {
       setCloudBadge('syncing');
       try {
         const [dbFarm, dbSkus, dbLists, dbOrders, dbMovs] = await Promise.all([
           supabaseRest(resolved, 'config_finca?id=eq.1&select=*'),
-          supabaseRest(resolved, 'skus?select=*&order=cod.asc'),
-          supabaseRest(resolved, 'listas_maestras?select=*'),
-          supabaseRest(resolved, 'ordenes_trabajo?select=*&order=id.desc'),
-          supabaseRest(resolved, 'kardex_movimientos?select=*&order=id.desc')
+          fcFetchAll(resolved, 'skus?select=*&order=cod.asc'),
+          fcFetchAll(resolved, 'listas_maestras?select=*&order=id.asc'),
+          fcFetchAll(resolved, 'ordenes_trabajo?select=*&order=id.desc'),
+          fcFetchAll(resolved, 'kardex_movimientos?select=*&order=id.desc')
         ]);
 
         if (cancelled) return;
@@ -1620,51 +1714,9 @@ export default function App() {
           });
         }
 
-        const hasCloudCatalog =
-          (Array.isArray(dbSkus) && dbSkus.length > 0) ||
-          (Array.isArray(dbLists) && dbLists.length > 0);
-
-        const nextSkus =
-          Array.isArray(dbSkus) && dbSkus.length > 0 ? dbSkus.map(mapDbToSku) : skus;
-        const nextLists =
-          Array.isArray(dbLists) && dbLists.length > 0 ? mapDbRowsToLists(dbLists) : lists;
-        const nextOrders = Array.isArray(dbOrders)
-          ? hasCloudCatalog || dbOrders.length > 0
-            ? dbOrders.map(mapDbToOrder)
-            : orders
-          : orders;
-        const nextMovs = Array.isArray(dbMovs)
-          ? hasCloudCatalog || dbMovs.length > 0
-            ? dbMovs.map(mapDbToMovement)
-            : movements
-          : movements;
-
-        if (Array.isArray(dbSkus) && dbSkus.length > 0) setSkus(nextSkus);
-        if (Array.isArray(dbLists) && dbLists.length > 0) setLists(nextLists);
-        if (Array.isArray(dbOrders) && (hasCloudCatalog || dbOrders.length > 0)) {
-          setOrders(nextOrders);
-        }
-        if (Array.isArray(dbMovs) && (hasCloudCatalog || dbMovs.length > 0)) {
-          setMovements(nextMovs);
-        }
-
-        const needsInitialSeed = !dbSkus?.length || !dbLists?.length;
-
-        if (needsInitialSeed) {
-          await pushAllStateToSupabase(resolved, {
-            tenant:
-              Array.isArray(dbFarm) && dbFarm[0]?.nombre_finca
-                ? {
-                    farmName: dbFarm[0].nombre_finca,
-                    agronomist: dbFarm[0].agronomo_responsable || RESPONSIBLE_AGRONOMIST
-                  }
-                : tenant,
-            skus: nextSkus,
-            lists: nextLists,
-            orders: nextOrders,
-            movements: nextMovs
-          });
-        }
+        const nextSkus=dbSkus.map(mapDbToSku),nextLists=mapDbRowsToLists(dbLists),nextOrders=dbOrders.map(mapDbToOrder),nextMovs=dbMovs.map(mapDbToMovement);
+        setSkus(nextSkus); setLists(nextLists); setOrders(nextOrders); setMovements(nextMovs);
+        cloudSnapshot.current={tenant:dbFarm[0]?.nombre_finca?{farmName:dbFarm[0].nombre_finca,agronomist:dbFarm[0].agronomo_responsable||RESPONSIBLE_AGRONOMIST}:tenant,skus:nextSkus,lists:nextLists,orders:nextOrders,movements:nextMovs};
 
         if (!cancelled) {
           cloudReadyRef.current = true;
@@ -1674,7 +1726,8 @@ export default function App() {
         }
       } catch (err) {
         if (!cancelled) {
-          cloudReadyRef.current = true;
+          cloudReadyRef.current = false;
+          cloudSnapshot.current=null;
           setCloudBadge('error');
           setSyncStatus({
             state: 'error',
@@ -1691,7 +1744,7 @@ export default function App() {
   }, [supabaseCfg.url, supabaseCfg.anonKey]);
 
   useEffect(() => {
-    if (!cloudReadyRef.current) return undefined;
+    if (!cloudReadyRef.current || editLock.current) return undefined;
     if (skipNextAutoSyncRef.current) {
       skipNextAutoSyncRef.current = false;
       return undefined;
@@ -1909,6 +1962,10 @@ export default function App() {
     return Object.values(blockMap).sort((a, b) => Number(b.locked) - Number(a.locked));
   }, [orders, lists.blocks, skuMap, nowTick]);
 
+  const invState=s=>fcStockState(inventoryBySku[s.id]?.availableBalance||0,s.STOCK_MINIMO);
+  const invCounts=skus.reduce((a,s)=>{const k=invState(s);a[k]=(a[k]||0)+1;return a;},{});
+  const invFiltered=skus.filter(s=>fcSearch([s.COD,s.NOMBRE_PRODUCTO,s.INGREDIENTE_ACTIVO].join(' ')).includes(fcSearch(invSearch))&&(invFilter==='Todos'||invFilter===invState(s))).sort((a,b)=>{const value=s=>invSort.key==='estado'?invState(s):s[invSort.key]??inventoryBySku[s.id]?.[invSort.key]??0;const x=value(a),y=value(b);return invSort.dir*(typeof x==='number'&&typeof y==='number'?x-y:String(x).localeCompare(String(y),'es',{numeric:true}));});
+  const invSortBy=key=>setInvSort(old=>({key,dir:old.key===key?-old.dir:1}));
   const activeReiCount = useMemo(
     () => reiStatusList.filter((r) => r.locked).length,
     [reiStatusList]
@@ -1920,6 +1977,11 @@ export default function App() {
 
   const draftComputed = useMemo(() => computeOrderMatrix(draft, skuMap), [draft, skuMap]);
   const nextOtCode = useMemo(() => getNextOtCode(orders), [orders]);
+  const editOriginal=orders.find(o=>o.id===editDraftId);
+  const draftInventory=fcProjection(inventoryBySku,editOriginal,draft,skuMap,movements);
+  const openDraftPrint=()=>{setPrintRequirementsOnly(true);setPrintSnapshot(fcSnapshot({...draft,id:editDraftId||nextOtCode,crew:draft.crew||draft.crewPreview},skuMap,activeFarmName));};
+  const closeDraftEdit=()=>{setDraft(editBackup.current||createBlankDraftOrder());editBackup.current=null;setEditDraftId(null);setActiveTab('history');};
+  const startDraftEdit=o=>{if(editDraftId){setAlertBanner('Termina o cancela la edición actual antes de abrir otra OT.');return;}editBackup.current=draft;setDraft({...JSON.parse(JSON.stringify(o)),crewPreview:o.crew});setEditDraftId(o.id);setActiveTab('programming');setProgViewMode('builder');};
 
   const updateDraftBlock = (blockId, patch) => {
     setDraft((prev) => ({
@@ -1944,12 +2006,14 @@ export default function App() {
   };
 
   const handleClearProgrammingSheet = () => {
+    if(editDraftId){closeDraftEdit();return;}
     setDraft(createBlankDraftOrder());
     setAlertBanner(null);
     showToast('Hoja de programación limpia.');
   };
 
   const handleOpenAssignModal = () => {
+    if(editDraftId){prepareOrderReview(draft,true);return;}
     if (!draft.applicationDate) {
       setAlertBanner('Selecciona la Fecha de Aplicación antes de guardar y asignar.');
       return;
@@ -1969,7 +2033,7 @@ export default function App() {
       return;
     }
     const hasValidProduct = draft.blocks.every((b) =>
-      (b.items || []).some((it) => Boolean(it.skuId) && Number(it.doseOverride) > 0)
+      (b.items || []).some((it) => Boolean(it.skuId) && Number(it.doseOverride) > 0) && (b.items||[]).every(it=>!it.skuId||(skuMap[it.skuId]&&Number.isFinite(Number(it.doseOverride))&&Number(it.doseOverride)>=0))
     );
     if (!hasValidProduct) {
       setAlertBanner('Selecciona al menos un producto con dosis válida en cada bloque.');
@@ -1982,7 +2046,10 @@ export default function App() {
     setAssignModalOpen(true);
   };
 
-  const handleConfirmGenerateOt = () => {
+  const handleConfirmGenerateOt = async () => {
+    if(editLock.current||syncLock.current){showToast('Espera a que termine la operación actual.');return;}
+    editLock.current=true;setEditSaving(true);
+    try {
     const cleanedBlocks = draft.blocks.map((b) => ({
       ...b,
       beds: Number(b.beds) || 0,
@@ -2016,11 +2083,15 @@ export default function App() {
       blocks: JSON.parse(JSON.stringify(cleanedBlocks))
     };
 
+    newOt.revision=1;newOt.versions=[fcSnapshot(newOt,skuMap,activeFarmName)];
+    const cfg=resolveSupabaseConfig(supabaseCfg);
+    if(cfg.isConfigured){if(!cloudReadyRef.current||!cloudSnapshot.current||!isOnline)throw new Error('Conecta Supabase antes de guardar la OT.');await supabaseRest(cfg,'ordenes_trabajo',{method:'POST',headers:{Prefer:'return=minimal'},body:mapOrderToDb(newOt)});cloudSnapshot.current={...cloudSnapshot.current,orders:[newOt,...cloudSnapshot.current.orders]};}
     setOrders((prev) => [newOt, ...prev]);
     setDraft(createBlankDraftOrder());
     setAssignModalOpen(false);
     setAlertBanner(null);
     showToast(`${newOt.id} asignada a ${selectedCrewForOt}. Hoja lista para nueva orden.`);
+    }catch(e){setAlertBanner('No se creó la OT: '+e.message);showToast('No se creó la OT: '+e.message);}finally{editLock.current=false;setEditSaving(false);}
   };
 
   // ==========================================================================
@@ -2030,7 +2101,7 @@ export default function App() {
   const openOrderDetail = (order) => {
     const checks = { ...(order.tanksExecutedByBlock || {}) };
     (order.blocks || []).forEach((b) => {
-      if (!checks[b.id]) checks[b.id] = [true, true, true];
+      // Ausencia de checklist se conserva para OT históricas.
     });
     const hydrated = {
       ...JSON.parse(JSON.stringify(order)),
@@ -2059,100 +2130,60 @@ export default function App() {
     });
   };
 
-  const handleSaveOrderChanges = (nextStatusOverride = null) => {
-    if (!editingOrderDraft) return;
-    const prevOrder = orders.find((o) => o.id === editingOrderDraft.id);
-    if (!prevOrder) return;
-
-    const targetStatus = nextStatusOverride || editingOrderDraft.status;
-    const wasAttended = prevOrder.status === 'ATENDIDA';
-    const willBeAttended = targetStatus === 'ATENDIDA';
-
-    const comp = computeOrderMatrix(editingOrderDraft, skuMap);
-    const ratio = computeOrderExecutionRatio(editingOrderDraft, comp);
-    const execPct = Math.round(ratio * 1000) / 10;
-
-    const updatedOrder = {
-      ...editingOrderDraft,
-      status: targetStatus,
-      planningDate: prevOrder.planningDate,
-      responsible: prevOrder.responsible || activeAgronomist,
-      executionPercent: execPct,
-      executedAt: willBeAttended
-        ? prevOrder.executedAt || new Date().toISOString()
-        : targetStatus === 'CANCELADA'
-        ? prevOrder.executedAt
-        : null
-    };
-
-    if (!wasAttended && willBeAttended) {
-      const newMovs = comp.requirements.map((req, idx) => {
-        const appliedQty = round2(req.totalQty * ratio);
-        return {
-          id: getNextMovCode(movements, idx + 1),
-          type: 'SALIDA_OT',
-          skuId: req.skuId,
-          delta: -Math.abs(appliedQty),
-          date: updatedOrder.applicationDate,
-          ref: updatedOrder.id,
-          reason: `Salida confirmada ${updatedOrder.id} (${execPct}% ejecutado)`,
-          responsible: activeAgronomist,
-          orderId: updatedOrder.id,
-          reversalOf: null,
-          reversedBy: null
-        };
-      });
-      setMovements((prev) => [...newMovs, ...prev]);
-
-      const deficitSkus = comp.requirements.filter((req) => {
-        const appliedQty = round2(req.totalQty * ratio);
-        const phys = inventoryBySku[req.skuId]?.physicalBalance ?? 0;
-        return phys - appliedQty < 0;
-      });
-      if (deficitSkus.length > 0) {
-        showToast(
-          `OT ${updatedOrder.id} cerrada (${execPct}%) con aviso de saldo negativo en ${deficitSkus.length} SKU(s).`
-        );
-      } else {
-        showToast(`Orden ${updatedOrder.id} cerrada como ATENDIDA (${execPct}%).`);
-      }
-    } else if (wasAttended && !willBeAttended) {
-      const activeOtMovs = movements.filter(
-        (m) => m.orderId === updatedOrder.id && m.type === 'SALIDA_OT' && !m.reversedBy
-      );
-      if (activeOtMovs.length > 0) {
-        let offset = 1;
-        const reversals = [];
-        const reversalMap = {};
-        activeOtMovs.forEach((m) => {
-          const revId = getNextMovCode(movements, offset++);
-          reversalMap[m.id] = revId;
-          reversals.push({
-            id: revId,
-            type: 'CONTRA_ASIENTO',
-            skuId: m.skuId,
-            delta: Math.abs(m.delta),
-            date: TODAY_ISO_DATE,
-            ref: updatedOrder.id,
-            reason: `Reversión por cambio de estado de ${updatedOrder.id} a ${targetStatus}`,
-            responsible: activeAgronomist,
-            orderId: updatedOrder.id,
-            reversalOf: m.id,
-            reversedBy: null
-          });
-        });
-        setMovements((prev) => [
-          ...reversals,
-          ...prev.map((m) => (reversalMap[m.id] ? { ...m, reversedBy: reversalMap[m.id] } : m))
-        ]);
-      }
-      showToast(`Orden ${updatedOrder.id} actualizada (${targetStatus}).`);
-    } else {
-      showToast(`Orden ${updatedOrder.id} guardada (${targetStatus} · ${execPct}%).`);
+  const prepareOrderReview=(candidate, printAfter=false)=>{
+    const original=orders.find(o=>o.id===candidate.id);
+    if(!original)return;
+    if((candidate.revision||1)!==(original.revision||1)){setAlertBanner('La OT cambió. Vuelve a abrirla antes de editar.');return;}
+    if(!candidate.applicationDate||!candidate.planningDate||!candidate.responsible?.trim()||!candidate.crew||!candidate.blocks?.length||candidate.blocks.some(b=>!b.block||!b.implement||!b.applicationForm||!(Number(b.beds)>0)||!(Number(b.litersPerBed)>0)||!(b.items||[]).some(it=>it.skuId)||b.items.some(it=>it.skuId&&(!skuMap[it.skuId]||!Number.isFinite(Number(it.doseOverride??0))||Number(it.doseOverride)<0)))){
+      setAlertBanner('Completa fechas, responsable, cuadrilla, bloques y sus productos válidos.');return;
     }
-
-    setOrders((prev) => prev.map((o) => (o.id === updatedOrder.id ? updatedOrder : o)));
-    setEditingOrderDraft(updatedOrder);
+    const clean={...candidate,blocks:candidate.blocks.map(b=>({...b,items:b.items.filter(it=>it.skuId)}))};
+    const comp=computeOrderMatrix(clean,skuMap);
+    const updated={...clean,revision:(original.revision||1)+1,executionPercent:Math.round(computeOrderExecutionRatio(clean,comp)*1000)/10,executedAt:clean.status==='ATENDIDA'?(clean.executedAt||new Date().toISOString()):null};
+    const net=fcNet(movements,original.id);
+    const desired=fcDesired(updated,skuMap);
+    // An unchanged attended order must not correct legacy proportional postings implicitly.
+    const sameExec=original.status==='ATENDIDA'&&updated.status==='ATENDIDA'&&JSON.stringify(original.blocks)===JSON.stringify(updated.blocks)&&JSON.stringify(original.tanksExecutedByBlock||{})===JSON.stringify(updated.tanksExecutedByBlock||{})&&(original.executionPercent??100)===(updated.executionPercent??100);
+    if(sameExec){Object.keys(desired).forEach(k=>delete desired[k]);Object.assign(desired,net);}
+    const oldReq=Object.fromEntries((fcReserved(original)?computeOrderMatrix(original,skuMap).requirements:[]).map(r=>[r.skuId,r.totalQty]));
+    const newReq=Object.fromEntries((fcReserved(updated)?comp.requirements:[]).map(r=>[r.skuId,r.totalQty]));
+    const impact=[...new Set([...Object.keys(net),...Object.keys(desired),...Object.keys(oldReq),...Object.keys(newReq)])].map(id=>{
+       const delta=round2((desired[id]||0)-(net[id]||0));const reservation=round2((newReq[id]||0)-(oldReq[id]||0));
+       return {id,delta,reservation,before:inventoryBySku[id]?.availableBalance||0,after:round2((inventoryBySku[id]?.availableBalance||0)+delta-reservation)};
+    });
+    const versions=original.versions?.length?[...original.versions]:[fcSnapshot(original,skuMap,activeFarmName)];
+    updated.versions=[...versions,fcSnapshot(updated,skuMap,activeFarmName)];
+    setEditReview({original,updated,net,desired,impact,printAfter});
+  };
+  const handleSaveOrderChanges=(nextStatusOverride=null, printAfter=false)=>{
+    if(editingOrderDraft)prepareOrderReview({...editingOrderDraft,status:nextStatusOverride||editingOrderDraft.status},printAfter);
+  };
+  const confirmOrderReview=async()=>{
+    if(!editReview||editLock.current)return;
+    if(syncLock.current){setEditReview(p=>({...p,error:'Espera a que termine la sincronización y vuelve a confirmar.'}));return;}
+    editLock.current=true;setEditSaving(true);
+    const {original,updated,net,desired,impact,printAfter}=editReview;
+    try{
+      const cfg=resolveSupabaseConfig(supabaseCfg);
+      let newMovs;
+      if(cfg.isConfigured){
+        if(!cloudReadyRef.current||!isOnline||!cloudSnapshot.current)throw new Error('Conecta Supabase antes de editar una OT existente.');
+        // Never send a stale full-state overwrite after the transaction.
+        const result=await supabaseRest(cfg,'rpc/fc_guardar_revision_ot',{method:'POST',body:{p_id:original.id,p_revision:original.revision||1,p_ot:mapOrderToDb(updated),p_net:net,p_objetivo:desired}});
+        newMovs=(result.movimientos||[]).map(mapDbToMovement);
+        const persisted=mapDbToOrder(result.orden);
+        Object.assign(updated,persisted);
+        cloudSnapshot.current={...cloudSnapshot.current,orders:cloudSnapshot.current.orders.map(o=>o.id===updated.id?updated:o),movements:[...newMovs,...cloudSnapshot.current.movements]};
+      }else{
+        newMovs=impact.filter(x=>x.delta!==0).map((x,i)=>({id:getNextMovCode(movements,i+1),type:x.delta<0?'SALIDA_OT':'AJUSTE',skuId:x.id,delta:x.delta,date:updated.applicationDate,ref:updated.id,reason:'Revisión '+updated.revision+' de '+updated.id,responsible:updated.responsible,orderId:updated.id,reversalOf:null,reversedBy:null}));
+      }
+      setOrders(prev=>prev.map(o=>o.id===updated.id?updated:o));setMovements(prev=>[...newMovs,...prev]);
+      setEditingOrderDraft(updated);setDetailOrderId(updated.id);setEditReview(null);
+      if(editDraftId)closeDraftEdit();
+      if(printAfter){setPrintingOrderId(updated.id);setPrintSnapshot(null);setPrintRequirementsOnly(false);}
+      showToast('OT '+updated.id+' guardada · versión '+updated.revision+'.');
+    }catch(e){setAlertBanner('No se guardó la revisión: '+e.message);setEditReview(prev=>({...prev,error:e.message}));}
+    finally{editLock.current=false;setEditSaving(false);}
   };
 
   // ==========================================================================
@@ -2161,7 +2192,9 @@ export default function App() {
 
   const handleRegisterEntry = (e) => {
     e.preventDefault();
+    if(resolveSupabaseConfig(supabaseCfg).isConfigured&&!cloudReadyRef.current){setAlertBanner('Primero conecta Supabase.');return;}
     const qty = Number(entryForm.qty) || 0;
+    if(!skuMap[entryForm.skuId]){setAlertBanner('Selecciona un producto válido.');return;}
     if (qty <= 0) {
       setAlertBanner('La cantidad de entrada debe ser mayor a cero.');
       return;
@@ -2187,7 +2220,9 @@ export default function App() {
 
   const handleRegisterAdjustment = (e) => {
     e.preventDefault();
+    if(resolveSupabaseConfig(supabaseCfg).isConfigured&&!cloudReadyRef.current){setAlertBanner('Primero conecta Supabase.');return;}
     const delta = Number(adjustForm.delta) || 0;
+    if(!skuMap[adjustForm.skuId]){setAlertBanner('Selecciona un producto válido.');return;}
     if (delta === 0 || !adjustForm.reason.trim()) {
       setAlertBanner('Indica una cantidad distinta de 0 y un motivo obligatorio.');
       return;
@@ -2425,6 +2460,7 @@ export default function App() {
   };
 
   const handleImportBackup = (e) => {
+    if(resolveSupabaseConfig(supabaseCfg).isConfigured){setAlertBanner('Restauración local deshabilitada con Supabase configurado para proteger los datos.');return;}
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
@@ -2446,6 +2482,7 @@ export default function App() {
   };
 
   const handleResetDemo = () => {
+    if(resolveSupabaseConfig(supabaseCfg).isConfigured){setAlertBanner('Modo demo deshabilitado con Supabase configurado.');return;}
     setTenant({ farmName: DEFAULT_FARM_NAME, agronomist: RESPONSIBLE_AGRONOMIST });
     setSkus(INITIAL_SKUS);
     setLists(INITIAL_LISTS);
@@ -2625,8 +2662,8 @@ export default function App() {
   }, [skus, skuSearch]);
 
   const printingOrder = useMemo(
-    () => orders.find((o) => o.id === printingOrderId) || null,
-    [orders, printingOrderId]
+    () => printSnapshot?.order || orders.find((o) => o.id === printingOrderId) || null,
+    [orders, printingOrderId, printSnapshot]
   );
 
   const statusBadge = (status) => {
@@ -2757,30 +2794,37 @@ export default function App() {
   // ==========================================================================
 
   if (printingOrder) {
-    const printComp = computeOrderMatrix(printingOrder, skuMap);
+    const version=printSnapshot||printingOrder.versions?.at(-1);
+    const printComp = version?.computed||computeOrderMatrix(printingOrder, skuMap);
     return (
       <div className="min-h-screen bg-white text-slate-950 p-4 sm:p-6 print:p-0">
         <style>{`
+          .fc-print-content, .fc-print-content * { text-align:center !important; }
+          .fc-print-content td,.fc-print-content th { vertical-align:middle !important; overflow-wrap:anywhere; }
           @media print {
-            @page { size: landscape; margin: 6mm; }
+            @page { size:A4 landscape; margin:6mm; }
             html, body { width: 100%; margin: 0; padding: 0; overflow: visible !important; }
             .print-full-sheet { max-width: none !important; width: 100% !important; }
+            .fc-print-content, .fc-print-content * { text-align:center !important; }
+            .fc-print-content td,.fc-print-content th { vertical-align:middle !important; overflow-wrap:anywhere; }
+            .fc-print-content table { width:100%; table-layout:fixed; }
+            .fc-print-content { width:1030px !important; zoom:var(--fc-print-scale,1); break-inside:avoid; margin:0 auto; }
           }
         `}</style>
         <div className="print-full-sheet max-w-[1440px] mx-auto space-y-3 print:space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200 print:hidden">
             <button
-              onClick={() => setPrintingOrderId(null)}
+              onClick={() => {setPrintingOrderId(null);setPrintSnapshot(null);setPrintRequirementsOnly(false);}}
               className="px-3.5 py-2 rounded-lg border border-slate-300 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
             >
-              ← Volver a Histórico OT
+              ← Volver
             </button>
             <div className="flex items-center gap-2">
               <span className="text-xs text-slate-500">
                 FitoControl · Formato Horizontal (Landscape)
               </span>
               <button
-                onClick={() => window.print()}
+                onClick={() => { const el=printArea.current;if(el){const old=el.style.width;el.style.width='1030px';const h=el.scrollHeight,w=el.scrollWidth;el.style.width=old;el.style.setProperty('--fc-print-scale',String(Math.min(1,680/Math.max(h,1),1030/Math.max(w,1))));}window.print(); }}
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#15803D] text-white text-xs font-bold hover:bg-[#166534] cursor-pointer"
               >
                 <Printer className="w-4 h-4" /> Imprimir / Guardar PDF
@@ -2788,22 +2832,24 @@ export default function App() {
             </div>
           </div>
 
-          <FieldMatrixSheet
+          <div ref={printArea} className="fc-print-content text-center" style={{textAlign:'center'}}>
+          {!printRequirementsOnly && <FieldMatrixSheet
             order={printingOrder}
             computed={printComp}
             crewLabel={printingOrder.crew}
             otLabel={printingOrder.id}
-            farmName={activeFarmName}
+            farmName={version?.farm||activeFarmName}
             agronomistName={printingOrder.responsible || activeAgronomist}
             forPrint
-          />
-
+          />}
+          <div className="text-center text-xs font-bold">{printingOrder.id} · Versión {version?.revision||printingOrder.revision||1}</div>
           <OrderRequirementsCard
             requirementsByBlock={printComp.requirementsByBlock}
             inventoryBySku={inventoryBySku}
             agronomistName={printingOrder.responsible || activeAgronomist}
             forPrint
           />
+          </div>
         </div>
       </div>
     );
@@ -2952,10 +2998,10 @@ export default function App() {
               <div className="space-y-0.5">
                 <div className="flex flex-wrap items-center gap-2">
                   <h1 className="text-base sm:text-lg font-bold text-slate-900">
-                    Programación Semanal de Aspersión
+                    {editDraftId?'Editar '+editDraftId:'Programación Semanal de Aspersión'}
                   </h1>
                   <span className="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-emerald-50 text-[#15803D] border border-emerald-200">
-                    Consecutivo siguiente: {nextOtCode}
+                    {editDraftId?'Edición de '+editDraftId:'Consecutivo siguiente: '+nextOtCode}
                   </span>
                 </div>
                 <p className="text-xs text-slate-500">
@@ -2995,14 +3041,14 @@ export default function App() {
                   onClick={handleClearProgrammingSheet}
                   className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
                 >
-                  <RotateCcw className="w-3.5 h-3.5" /> Limpiar hoja
+                  <RotateCcw className="w-3.5 h-3.5" /> {editDraftId?'Cancelar edición':'Limpiar hoja'}
                 </button>
 
                 <button
                   onClick={handleOpenAssignModal}
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#15803D] text-white text-xs font-bold hover:bg-[#166534] shadow-xs cursor-pointer"
                 >
-                  <span>Guardar y Asignar</span>
+                  <span>{editDraftId?'Revisar y guardar cambios':'Guardar y Asignar'}</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               </div>
@@ -3066,10 +3112,14 @@ export default function App() {
               </div>
             </div>
 
-            <OrderRequirementsCard
-              requirementsByBlock={draftComputed.requirementsByBlock}
-              inventoryBySku={inventoryBySku}
-            />
+            {editDraftId&&<div className="bg-white border rounded-xl p-3 flex flex-wrap gap-3 text-xs">
+              <label>Responsable<input className="block border p-2 rounded" value={draft.responsible||''} onChange={e=>setDraft(p=>({...p,responsible:e.target.value}))}/></label>
+              <label>Cuadrilla<select className="block border p-2 rounded" value={draft.crew} onChange={e=>setDraft(p=>({...p,crew:e.target.value}))}>{[...new Set([draft.crew,...lists.crews.map(c=>c.name)])].map(c=><option key={c}>{c}</option>)}</select></label>
+              <label>Estado<select className="block border p-2 rounded" value={draft.status} onChange={e=>setDraft(p=>({...p,status:e.target.value}))}>{[...new Set([draft.status,...lists.statuses.map(c=>c.name)])].map(c=><option key={c}>{c}</option>)}</select></label>
+              <label>Fecha/hora ejecutada<input className="block border p-2 rounded" type="datetime-local" value={draft.executedAt?new Date(new Date(draft.executedAt).getTime()-new Date(draft.executedAt).getTimezoneOffset()*60000).toISOString().slice(0,16):''} onChange={e=>setDraft(p=>({...p,executedAt:e.target.value?new Date(e.target.value).toISOString():null}))}/></label>
+            </div>}
+            <FcTotals rows={draftComputed.requirements} inventory={draftInventory}/>
+            <details open className="bg-white rounded-xl border p-2"><summary className="cursor-pointer text-xs font-bold p-2">Detalle de requerimientos por bloque</summary><OrderRequirementsCard requirementsByBlock={draftComputed.requirementsByBlock} inventoryBySku={draftInventory} onPrint={openDraftPrint}/></details>
 
             <div
               className={
@@ -3085,30 +3135,25 @@ export default function App() {
                       Bloques de la Orden ({draft.blocks.length})
                     </h2>
                     <button
-                      onClick={() =>
-                        setDraft((prev) => ({
-                          ...prev,
-                          blocks: [...prev.blocks, createBlankDraftBlock(prev.blocks.length + 1)]
-                        }))
-                      }
+                      onClick={() => {const b=createBlankDraftBlock(draft.blocks.length+1);setDraft(prev=>({...prev,blocks:[...prev.blocks,b]}));requestAnimationFrame(()=>document.getElementById(b.id)?.scrollIntoView({block:'start',behavior:'smooth'}));}}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#6B21A8] text-white text-xs font-semibold hover:bg-purple-900 cursor-pointer"
                     >
                       <Plus className="w-3.5 h-3.5" /> Agregar Bloque
                     </button>
                   </div>
 
-                  {draftComputed.blocks.map((b, bIdx) => {
+                  {[...draftComputed.blocks].reverse().map((b, bIdx) => {
                     const reiLock = reiStatusList.find((r) => r.blockCode === b.block && r.locked);
-                    const rawDraftBlock = draft.blocks[bIdx] || b;
+                    const rawDraftBlock = draft.blocks.find(x=>x.id===b.id) || b;
                     return (
                       <div
-                        key={b.id}
+                        key={b.id} id={b.id}
                         className="bg-white border border-slate-200 rounded-xl p-4 space-y-3 shadow-2xs"
                       >
                         <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
                           <div className="flex items-center gap-2">
                             <span className="px-2 py-0.5 rounded bg-purple-100 text-[#6B21A8] font-bold text-xs">
-                              Bloque #{bIdx + 1} {b.block ? `· ${b.block}` : ''}
+                              Bloque #{draft.blocks.length-bIdx} {b.block ? `· ${b.block}` : ''}
                             </span>
                             <span className="text-xs text-slate-500 font-medium">
                               {b.totalWater.toLocaleString('es-CO')} L · T1:{b.tank1Water} / T2:{b.tank2Water} / T3:{b.tank3Water}
@@ -3130,6 +3175,7 @@ export default function App() {
                           )}
                         </div>
 
+                        {editDraftId&&<div className="flex gap-2 text-xs">{[b.tank1Water,b.tank2Water,b.tank3Water].map((w,i)=>w>0?<label key={i}><input type="checkbox" checked={draft.tanksExecutedByBlock?.[b.id]?.[i]!==false} onChange={e=>{const checked=e.target.checked;setDraft(p=>{const a=[...(p.tanksExecutedByBlock?.[b.id]||[true,true,true])];a[i]=checked;return {...p,tanksExecutedByBlock:{...p.tanksExecutedByBlock,[b.id]:a}};});}}/> Agua {i+1} ejecutada</label>:null)}</div>}
                         {reiLock && (
                           <div className="bg-amber-50 border border-amber-300 text-amber-950 rounded-lg px-3 py-2 text-[11px] flex items-center gap-2">
                             <ShieldCheck className="w-4 h-4 shrink-0 text-amber-700" />
@@ -3402,6 +3448,7 @@ export default function App() {
                                   </div>
                                 </div>
 
+                                {selectedSku && draftComputed.requirements.some(r=>r.skuId===rawItem.skuId&&fcStockState(round2((draftInventory[r.skuId]?.availableBalance||0)-r.totalQty),r.sku?.STOCK_MINIMO)!=='Disponible')&&<div role="alert" className="text-amber-900 bg-amber-100 rounded p-2">Aviso: revisar disponibilidad para el total de esta OT (bajo, agotado o insuficiente). Puedes continuar.</div>}
                                 {selectedSku && (
                                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-emerald-50/90 border border-emerald-200 rounded p-2 text-[10px] tabular-nums">
                                     {[1, 2, 3].map((tankNo) => {
@@ -3463,8 +3510,8 @@ export default function App() {
                   <FieldMatrixSheet
                     order={draft}
                     computed={draftComputed}
-                    crewLabel={draft.crewPreview || 'POR ASIGNAR'}
-                    otLabel={nextOtCode}
+                    crewLabel={draft.crew||draft.crewPreview || 'POR ASIGNAR'}
+                    otLabel={editDraftId||nextOtCode}
                     farmName={activeFarmName}
                     agronomistName={activeAgronomist}
                   />
@@ -3597,8 +3644,9 @@ export default function App() {
                                 >
                                   <Eye className="w-3.5 h-3.5" /> Abrir
                                 </button>
+                                <button className="border rounded p-1.5" onClick={()=>startDraftEdit(o)}><Pencil className="inline w-3.5 h-3.5"/> Editar completa</button>
                                 <button
-                                  onClick={() => setPrintingOrderId(o.id)}
+                                  onClick={() => {setPrintSnapshot(null);setPrintRequirementsOnly(false);setPrintingOrderId(o.id);}}
                                   className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-800 font-semibold hover:bg-slate-50 cursor-pointer"
                                 >
                                   <Printer className="w-3.5 h-3.5" /> PDF
@@ -3662,8 +3710,7 @@ export default function App() {
                         </button>
                         <button
                           onClick={() => {
-                            handleSaveOrderChanges();
-                            setPrintingOrderId(editingOrderDraft.id);
+                            handleSaveOrderChanges(null,true);
                           }}
                           className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 cursor-pointer"
                         >
@@ -3672,6 +3719,7 @@ export default function App() {
                       </div>
                     </div>
 
+                    <div className="bg-white border rounded p-3 flex flex-wrap gap-2 text-xs"><button className="border p-2 rounded" onClick={()=>startDraftEdit(editingOrderDraft)}>Editar OT completa</button>{(orders.find(o=>o.id===editingOrderDraft.id)?.versions||[]).map(v=><button key={v.revision} className="border p-2 rounded" onClick={()=>{setPrintSnapshot(v);setPrintRequirementsOnly(false);}}>PDF versión {v.revision}</button>)}</div>
                     <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-3 text-xs">
                       <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
                         <div className="p-2.5 rounded-lg bg-emerald-50/60 border border-emerald-200">
@@ -3725,7 +3773,7 @@ export default function App() {
                           </label>
                           <select
                             value={editingOrderDraft.status}
-                            onChange={(e) => handleSaveOrderChanges(e.target.value)}
+                            onChange={(e) => setEditingOrderDraft(p=>({...p,status:e.target.value}))}
                             className="w-full bg-white border border-slate-300 rounded px-2 py-1 font-bold"
                           >
                             {lists.statuses
@@ -3853,9 +3901,10 @@ export default function App() {
                       ))}
                     </div>
 
+                    <FcTotals rows={detailComp.requirements} inventory={fcProjection(inventoryBySku,orders.find(o=>o.id===editingOrderDraft.id),editingOrderDraft,skuMap,movements)}/>
                     <OrderRequirementsCard
                       requirementsByBlock={detailComp.requirementsByBlock}
-                      inventoryBySku={inventoryBySku}
+                      inventoryBySku={fcProjection(inventoryBySku,orders.find(o=>o.id===editingOrderDraft.id),editingOrderDraft,skuMap,movements)}
                     />
 
                     <FieldMatrixSheet
@@ -3875,6 +3924,8 @@ export default function App() {
 
         {activeTab === 'dashboards' && (
           <section className="space-y-4">
+            <FcDashboard orders={orders} skuMap={skuMap} inventory={inventoryBySku}/>
+            <FcDashboard orders={orders} skuMap={skuMap} inventory={inventoryBySku} byOrder/>
             <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
               <div>
                 <h1 className="text-lg font-bold text-slate-900">
@@ -4106,28 +4157,29 @@ export default function App() {
               </div>
             </div>
 
+            <div className="bg-white border rounded-xl p-3 space-y-2 text-xs"><div className="flex gap-3 flex-wrap">{['Disponible','Stock bajo','Agotado','Negativo'].map(k=><button key={k} className={fcColor(k)+' border rounded p-2'} onClick={()=>setInvFilter(k)}>{k}: {invCounts[k]||0}</button>)}</div><div className="flex gap-2"><input className="border rounded p-2 flex-1" placeholder="Buscar código, nombre o ingrediente activo" value={invSearch} onChange={e=>setInvSearch(e.target.value)}/><select className="border rounded" value={invFilter} onChange={e=>setInvFilter(e.target.value)}>{['Todos','Disponible','Stock bajo','Agotado','Negativo'].map(k=><option key={k}>{k}</option>)}</select></div></div>
             {invSubTab === 'summary' ? (
-              <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto">
+              <div className="bg-white border border-slate-200 rounded-xl overflow-auto max-h-[70vh]">
                 <table className="w-full text-xs text-left whitespace-nowrap">
-                  <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold">
+                  <thead className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200 text-slate-600 font-bold">
                     <tr>
-                      <th className="py-3 px-4">Código</th>
-                      <th className="py-3 px-4">Producto Comercial</th>
-                      <th className="py-3 px-4 text-center">UM</th>
-                      <th className="py-3 px-4 text-right">Entradas Acum.</th>
-                      <th className="py-3 px-4 text-right">Salidas Confirmadas</th>
-                      <th className="py-3 px-4 text-right">Ajustes Netos</th>
-                      <th className="py-3 px-4 text-right bg-slate-100/70">Saldo Físico Bodega</th>
-                      <th className="py-3 px-4 text-right text-amber-900">Salidas Pendientes (OT)</th>
-                      <th className="py-3 px-4 text-right bg-emerald-50/70">Saldo Disponible Real</th>
-                      <th className="py-3 px-4 text-center">Estado</th>
+                      <th className="py-3 px-4"><button onClick={()=>invSortBy("COD")}>{'Código'} {invSort.key==="COD"?(invSort.dir===1?"↑":"↓"):"↕"}</button></th>
+                      <th className="py-3 px-4"><button onClick={()=>invSortBy("NOMBRE_PRODUCTO")}>{'Producto Comercial'} {invSort.key==="NOMBRE_PRODUCTO"?(invSort.dir===1?"↑":"↓"):"↕"}</button></th>
+                      <th className="py-3 px-4 text-center"><button onClick={()=>invSortBy("UM")}>{'UM'} {invSort.key==="UM"?(invSort.dir===1?"↑":"↓"):"↕"}</button></th>
+                      <th className="py-3 px-4 text-right"><button onClick={()=>invSortBy("entries")}>{'Entradas Acum.'} {invSort.key==="entries"?(invSort.dir===1?"↑":"↓"):"↕"}</button></th>
+                      <th className="py-3 px-4 text-right"><button onClick={()=>invSortBy("confirmedOutputs")}>{'Salidas Confirmadas'} {invSort.key==="confirmedOutputs"?(invSort.dir===1?"↑":"↓"):"↕"}</button></th>
+                      <th className="py-3 px-4 text-right"><button onClick={()=>invSortBy("netAdjustments")}>{'Ajustes Netos'} {invSort.key==="netAdjustments"?(invSort.dir===1?"↑":"↓"):"↕"}</button></th>
+                      <th className="py-3 px-4 text-right bg-slate-100/70"><button onClick={()=>invSortBy("physicalBalance")}>{'Saldo Físico Bodega'} {invSort.key==="physicalBalance"?(invSort.dir===1?"↑":"↓"):"↕"}</button></th>
+                      <th className="py-3 px-4 text-right text-amber-900"><button onClick={()=>invSortBy("pendingOutputs")}>{'Salidas Pendientes (OT)'} {invSort.key==="pendingOutputs"?(invSort.dir===1?"↑":"↓"):"↕"}</button></th>
+                      <th className="py-3 px-4 text-right bg-emerald-50/70"><button onClick={()=>invSortBy("availableBalance")}>{'Saldo Disponible Real'} {invSort.key==="availableBalance"?(invSort.dir===1?"↑":"↓"):"↕"}</button></th>
+                      <th className="py-3 px-4 text-center"><button onClick={()=>invSortBy("estado")}>{'Estado'} {invSort.key==="estado"?(invSort.dir===1?"↑":"↓"):"↕"}</button></th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {skus.map((s) => {
+                    {invFiltered.map((s) => {
                       const row = inventoryBySku[s.id];
-                      const negative = row.physicalBalance < 0;
-                      const belowMin = row.availableBalance < (s.STOCK_MINIMO || 0);
+                      const state=invState(s);const negative = state==="Negativo"||state==="Agotado";
+                      const belowMin=state==="Stock bajo";
                       return (
                         <tr key={s.id} className={negative ? 'bg-rose-50/60' : belowMin ? 'bg-amber-50/40' : 'hover:bg-slate-50'}>
                           <td className="py-3 px-4 font-mono text-slate-600">{s.COD}</td>
@@ -4156,7 +4208,7 @@ export default function App() {
                           <td className="py-3 px-4 text-center">
                             {negative ? (
                               <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-300">
-                                Saldo Negativo
+                                {state}
                               </span>
                             ) : belowMin ? (
                               <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300">
@@ -4164,7 +4216,7 @@ export default function App() {
                               </span>
                             ) : (
                               <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-[#15803D]">
-                                Óptimo
+                                Disponible
                               </span>
                             )}
                           </td>
@@ -4175,9 +4227,9 @@ export default function App() {
                 </table>
               </div>
             ) : (
-              <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto">
+              <div className="bg-white border border-slate-200 rounded-xl overflow-auto max-h-[70vh]">
                 <table className="w-full text-xs text-left whitespace-nowrap">
-                  <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold">
+                  <thead className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200 text-slate-600 font-bold">
                     <tr>
                       <th className="py-3 px-4">ID Asiento</th>
                       <th className="py-3 px-4">Fecha</th>
@@ -4191,7 +4243,7 @@ export default function App() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {movements.map((m) => {
+                    {movements.filter(m=>invFiltered.some(s=>s.id===m.skuId)).map((m) => {
                       const sku = skuMap[m.skuId];
                       const canReverse = !m.reversedBy && m.type !== 'CONTRA_ASIENTO';
                       return (
@@ -4641,6 +4693,13 @@ export default function App() {
         })}
       </nav>
 
+      {editReview && <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4"><div className="bg-white rounded-xl max-w-3xl w-full p-5 space-y-3 max-h-[90vh] overflow-auto"><h2 className="font-bold">Confirmar revisión de {editReview.updated.id}</h2>
+      <p className="text-xs">Versión {editReview.original.revision||1} → {editReview.updated.revision}. Se conserva la versión anterior.</p>
+      <div className="text-xs grid grid-cols-2 gap-2">{['planningDate','applicationDate','crew','responsible','status','observations','executedAt'].filter(k=>editReview.original[k]!==editReview.updated[k]).map(k=><div key={k} className="border p-2 rounded">{({planningDate:'Programación',applicationDate:'Aplicación',crew:'Cuadrilla',responsible:'Responsable',status:'Estado',observations:'Observaciones',executedAt:'Ejecución'})[k]}: {String(editReview.original[k]||'—')} → {String(editReview.updated[k]||'—')}</div>)}</div>
+      <details className="text-xs"><summary>Comparar bloques y productos (dosis, agua, pesadas y demás campos)</summary>{[editReview.original,editReview.updated].map((o,i)=><div key={i}><h4 className="font-bold">{i?'Nueva versión':'Anterior'}</h4><FieldMatrixSheet order={o} computed={computeOrderMatrix(o,skuMap)} otLabel={o.id}/></div>)}</details>
+      <table className="w-full text-xs text-center"><thead><tr>{['Producto','Kardex (+/−)','Reserva (+/−)','Saldo anterior','Saldo nuevo'].map(k=><th key={k}>{k}</th>)}</tr></thead><tbody>{editReview.impact.map(x=><tr key={x.id} className="border-t"><td>{skuMap[x.id]?.NOMBRE_PRODUCTO||x.id} ({skuMap[x.id]?.UM||'?'})</td><td>{fcFmt(x.delta)}</td><td>{fcFmt(x.reservation)}</td><td>{fcFmt(x.before)}</td><td className={x.after<0?'text-rose-700':''}>{fcFmt(x.after)}</td></tr>)}</tbody></table>
+      <p className="text-amber-800 text-xs">Los saldos negativos son avisos; no impiden confirmar.</p>{editReview.error&&<p role="alert" className="text-rose-700">{editReview.error}</p>}
+      <div className="flex justify-end gap-2"><button disabled={editSaving} className="border rounded p-2" onClick={()=>setEditReview(null)}>Volver</button><button disabled={editSaving} className="bg-emerald-700 text-white rounded p-2" onClick={confirmOrderReview}>{editSaving?'Guardando…':'Confirmar cambios'}</button></div></div></div>}
       {assignModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
           <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden shadow-xl">
@@ -4690,7 +4749,7 @@ export default function App() {
 
               <OrderRequirementsCard
                 requirementsByBlock={draftComputed.requirementsByBlock}
-                inventoryBySku={inventoryBySku}
+                inventoryBySku={draftInventory}
               />
             </div>
 
@@ -4702,7 +4761,7 @@ export default function App() {
                 Cancelar
               </button>
               <button
-                onClick={handleConfirmGenerateOt}
+                onClick={handleConfirmGenerateOt} disabled={editSaving}
                 className="px-5 py-2 rounded-lg bg-[#15803D] text-white font-bold hover:bg-[#166534] cursor-pointer"
               >
                 Sí, Generar {nextOtCode}
